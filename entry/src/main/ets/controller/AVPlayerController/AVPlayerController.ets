@@ -11,6 +11,7 @@ import { audio } from '@kit.AudioKit'
 import { Subtitle3DMode, SubtitleMode } from '../../common/enum/SubtitleMode'
 import { VideoMetadata } from '../../interfaces/VideoMetadataInterface'
 import { SweetRepeatMode } from '../../common/enum/SweetRepeatMode'
+import { AUDIO_TYPE } from '../../common/enum/HDR_TYPE'
 import {
   AudioControllerInterface,
   PlayerControllerInterface,
@@ -124,6 +125,7 @@ export class AVPlayerController implements PlayerControllerInterface {
   @Trace longPress: boolean = false
   @Trace speedLocked: boolean = false
   @Trace isLock: boolean = false
+  @Trace rotationLocked: boolean = false
   @Trace chapterList: MpvChapter[] = []
   @Trace isZoomed: boolean = false
   @Trace isGesturing: boolean = false
@@ -448,8 +450,17 @@ export class AVPlayerController implements PlayerControllerInterface {
     }
     const switchVersion = this.videoSwitchVersion
     const tracks = await VideoOperateUtil.getAudioTracks(player)
-    if (this.parameterRequestActive(player, switchVersion)) {
-      this.audioTrack = tracks
+    if (!this.parameterRequestActive(player, switchVersion)) {
+      return
+    }
+    this.audioTrack = tracks
+    const metadata = this.nowPlaying
+    if (metadata && metadata.audio_type !== AUDIO_TYPE.AUDIO_VIVID &&
+      tracks.some(track => track.mime?.split('/')[1]?.toLowerCase() === 'av3a')) {
+      metadata.audio_type = AUDIO_TYPE.AUDIO_VIVID
+      if (PathUtils.appContext) {
+        MediaLibraryService.saveData(PathUtils.appContext, metadata, { audioType: AUDIO_TYPE.AUDIO_VIVID })
+      }
     }
   }
 
@@ -1979,7 +1990,7 @@ export class AVPlayerController implements PlayerControllerInterface {
     }
     this.landscapeVideo ? WindowUtil.enableLandscapeMultiWindow(windowClass) :
       WindowUtil.disableLandscapeMultiWindow(windowClass)
-    if (HiCar.enabled || !Setting.smartRotation || !this.landscapeVideo || this.screenWidth <= 0 ||
+    if (this.rotationLocked || !Setting.smartRotation || !this.landscapeVideo || this.screenWidth <= 0 ||
       this.screenHeight <= this.screenWidth || this.smartRotationRequestedVersion === switchVersion) {
       return
     }

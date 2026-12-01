@@ -15,101 +15,85 @@ import ToolsUtil from '../../utils/ToolsUtil'
 
 const TAG = 'SettingsSegmentButtonItem'
 
-@ComponentV2
-export struct SettingsSegmentButtonItem {
-  @Param symbol: Resource | undefined = undefined
-  @Param message: ResourceStr = ''
-  @Param tag: ResourceStr | undefined = undefined
-  @Param tips: ResourceStr[] = []
-  @Param tabSelectedIndex: number = 0
-  @Param itemEnabled: boolean = true
-  @Local textItems: SegmentButtonV2Items = this.createTabOptions()
-  private itemSelectedBackgroundColor: ColorMetrics | undefined = undefined
-  private itemSelectedFontColor: ColorMetrics | undefined = undefined
-  @Event onButtonClick: (_tabSelectedIndex: number) => void = () => {
-  }
+interface SettingsSegmentButtonItemParams {
+  symbol?: Resource
+  message: ResourceStr
+  tag?: ResourceStr
+  tips: ResourceStr[]
+  tabSelectedIndex: number
+  itemEnabled?: boolean
+  onButtonClick: (index: number) => void
+}
 
-  @Monitor('tips')
-  onTipsChange() {
-    this.textItems = this.createTabOptions()
-  }
-
-  aboutToAppear(): void {
-    this.getColor()
-  }
-
-  build() {
-    Column({ space: 10 }) {
-      // 标题行
-      Row({ space: 10 }) {
-        SymbolGlyph(this.symbol)
-          .attributeModifier(new SymbolGlyphFancyModifier(22, '', ''))
-          .symbolEffect(new ReplaceSymbolEffect(EffectScope.WHOLE))
-        Text(this.message)
-          .attributeModifier(new SettingsTitleModifier())
-          .constraintSize({ maxWidth: this.tag ? '75%' : '100%' })
-        if (this.tag) {
-          Text(this.tag)
-            .fontSize(12)
-            .fontColor(Color.White)
-            .backgroundColor($r('app.color.main_color'))
-            .borderRadius(6)
-            .padding({
-              left: 4,
-              right: 4,
-              top: 1,
-              bottom: 1
-            })
-        }
+@Builder
+export function SettingsSegmentButtonItemBuilder($$: SettingsSegmentButtonItemParams) {
+  Column({ space: 10 }) {
+    // 标题行
+    Row({ space: 10 }) {
+      SymbolGlyph($$.symbol)
+        .attributeModifier(new SymbolGlyphFancyModifier(22, '', ''))
+        .symbolEffect(new ReplaceSymbolEffect(EffectScope.WHOLE))
+      Text($$.message)
+        .attributeModifier(new SettingsTitleModifier())
+        .constraintSize({ maxWidth: $$.tag ? '75%' : '100%' })
+      if ($$.tag) {
+        Text($$.tag)
+          .fontSize(12)
+          .fontColor(Color.White)
+          .backgroundColor($r('app.color.main_color'))
+          .borderRadius(6)
+          .padding({
+            left: 4,
+            right: 4,
+            top: 1,
+            bottom: 1
+          })
       }
-      .width('100%')
-
-      CapsuleSegmentButtonV2({
-        items: this.textItems,
-        selectedIndex: this.tabSelectedIndex,
-        $selectedIndex: (index: number) => {
-          if (index === this.tabSelectedIndex) {
-            return
-          }
-          this.onButtonClick(index)
-        },
-        itemSelectedFontColor: this.itemSelectedFontColor,
-        itemSelectedBackgroundColor: this.itemSelectedBackgroundColor,
-        backgroundSystemMaterial: new uiMaterial.ImmersiveMaterial({
-          style: uiMaterial.ImmersiveStyle.ULTRA_THIN,
-          colorInvert: true,
-          interactive: true,
-          lightEffect: {}
-        })
-      })
-        .enabled(this.itemEnabled)
     }
     .width('100%')
-    .height(100)
-    .alignItems(HorizontalAlign.Center)
-    .justifyContent(FlexAlign.Center)
-    .attributeModifier(new SettingsItemModifier())
-    .onClick(() => {
-      if (!this.itemEnabled) {
-        ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.vip_feature_only').id))
-      }
+
+    CapsuleSegmentButtonV2({
+      items: createTabOptions($$.tips),
+      selectedIndex: $$.tabSelectedIndex,
+      $selectedIndex: (index: number) => {
+        if (index === $$.tabSelectedIndex) {
+          return
+        }
+        $$.onButtonClick(index)
+      },
+      itemSelectedFontColor: resolveSegmentColor($r('sys.color.white')),
+      itemSelectedBackgroundColor: resolveSegmentColor($r('app.color.main_color')),
+      backgroundSystemMaterial: new uiMaterial.ImmersiveMaterial({
+        style: uiMaterial.ImmersiveStyle.ULTRA_THIN,
+        colorInvert: true,
+        interactive: true,
+        lightEffect: {}
+      })
     })
+      .enabled(($$.itemEnabled ?? true))
   }
-
-  private getColor() {
-    try {
-      this.itemSelectedBackgroundColor = ColorMetrics.resourceColor($r('app.color.main_color'))
-      this.itemSelectedFontColor = ColorMetrics.resourceColor($r('sys.color.white'))
-    } catch (error) {
-      salmonLogger.addLog(TAG, 'getColor error', true)
+  .width('100%')
+  .height(100)
+  .alignItems(HorizontalAlign.Center)
+  .justifyContent(FlexAlign.Center)
+  .attributeModifier(new SettingsItemModifier())
+  .onClick(() => {
+    if (!($$.itemEnabled ?? true)) {
+      ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.vip_feature_only').id))
     }
-  }
+  })
+}
 
-  private createTabOptions(): SegmentButtonV2Items {
-    const safeTips = this.tips ?? []
-    const buttonItems: SegmentButtonV2ItemOptions[] = safeTips.map((tip: ResourceStr) =>
-    ({ text: tip } as SegmentButtonV2ItemOptions)
-    )
-    return new SegmentButtonV2Items(buttonItems)
+function resolveSegmentColor(resource: Resource): ColorMetrics | undefined {
+  try {
+    return ColorMetrics.resourceColor(resource)
+  } catch (error) {
+    salmonLogger.addLog(TAG, 'getColor error', true)
+    return undefined
   }
+}
+
+function createTabOptions(tips: ResourceStr[]): SegmentButtonV2Items {
+  const items = tips.map((tip: ResourceStr): SegmentButtonV2ItemOptions => ({ text: tip }))
+  return new SegmentButtonV2Items(items)
 }

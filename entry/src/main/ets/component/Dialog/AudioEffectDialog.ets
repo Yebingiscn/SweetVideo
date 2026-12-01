@@ -1,3 +1,4 @@
+import { Binding, UIUtils } from '@kit.ArkUI'
 import { AudioEffectConfig } from '../../interfaces/AudioEffectInterface'
 import ToolsUtil from '../../utils/ToolsUtil'
 import { salmonLogger } from 'salmonlogger'
@@ -151,75 +152,73 @@ const HOA_LABELS: ResourceStr[] = [
   $r('app.string.hoa_3_acn_n3d'), $r('app.string.hoa_3_acn_sn3d'), $r('app.string.hoa_3_fuma')
 ]
 
-@Component
-struct TabSelector {
-  labels: ResourceStr[] = []
-  values: string[] = []
-  @Prop current: string = ''
-  onSelect: (value: string) => void = () => {
-  }
-
-  build() {
-    Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignContent: FlexAlign.Start }) {
-      Repeat<ResourceStr>(this.labels)
-        .each((repeatItem: RepeatItem<ResourceStr>) => {
-          Row() {
-            Text(repeatItem.item)
-              .fontSize(13)
-              .fontWeight(this.values[repeatItem.index] === this.current ? FontWeight.Bold : FontWeight.Medium)
-              .fontColor(this.values[repeatItem.index] === this.current ? Color.White : $r('app.color.text_color'))
-              .maxLines(1)
-          }
-          .padding(5)
-          .margin({ right: 6, bottom: 6 })
-          .backgroundColor(this.values[repeatItem.index] === this.current ? $r('app.color.main_color') :
-            $r('app.color.search_component_blur'))
-          .height(28)
-          .constraintSize({ minWidth: 55, maxWidth: 120 })
-          .borderRadius(16)
-          .justifyContent(FlexAlign.Center)
-          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-          .onClick(() => {
-            this.onSelect(this.values[repeatItem.index])
-          })
-        })
-        .key((_item: ResourceStr, index: number) => `${index}_${this.values[index]}`)
-    }
-    .width('100%')
-  }
+interface TabSelectorParams {
+  labels: ResourceStr[]
+  values: string[]
+  current: Binding<string>
+  onSelect: (value: string) => void
 }
 
-@Component
-struct ValueSliderComponent {
-  title: ResourceStr = ''
-  @Prop value: number = 0
-  min: number = 0
-  max: number = 1
-  step: number = 0.1
-  decimals: number = 1
-  onChange: (value: number) => void = () => {
-  }
-
-  build() {
-    Column({ space: 2 }) {
-      Row() {
-        Text(this.title).fontSize(14).fontColor($r('app.color.text_color')).layoutWeight(1)
-        Text(this.value.toFixed(this.decimals)).fontSize(13).fontColor('#909399')
-      }.width('100%')
-
-      Slider({
-        value: this.value,
-        min: this.min,
-        max: this.max,
-        step: this.step,
-        style: SliderStyle.InSet
+@Builder
+function TabSelectorBuilder($$: TabSelectorParams) {
+  Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignContent: FlexAlign.Start }) {
+    Repeat<ResourceStr>($$.labels)
+      .each((repeatItem: RepeatItem<ResourceStr>) => {
+        Row() {
+          Text(repeatItem.item)
+            .fontSize(13)
+            .fontWeight($$.values[repeatItem.index] === $$.current.value ? FontWeight.Bold : FontWeight.Medium)
+            .fontColor($$.values[repeatItem.index] === $$.current.value ? Color.White : $r('app.color.text_color'))
+            .maxLines(1)
+        }
+        .padding(5)
+        .margin({ right: 6, bottom: 6 })
+        .backgroundColor($$.values[repeatItem.index] === $$.current.value ? $r('app.color.main_color') :
+          $r('app.color.search_component_blur'))
+        .height(28)
+        .constraintSize({ minWidth: 55, maxWidth: 120 })
+        .borderRadius(16)
+        .justifyContent(FlexAlign.Center)
+        .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
+        .onClick(() => {
+          $$.onSelect($$.values[repeatItem.index])
+        })
       })
-        .selectedColor($r('app.color.main_color'))
-        .enableHapticFeedback(true)
-        .onChange((nextValue: number) => this.onChange(nextValue))
-    }
-    .width('100%')
+      .key((_item: ResourceStr, index: number) => `${index}_${$$.values[index]}`)
   }
+  .width('100%')
+}
+
+interface ValueSliderParams {
+  title: ResourceStr
+  value: Binding<number>
+  min: number
+  max: number
+  step: number
+  decimals: number
+  onChange: (value: number) => void
+}
+
+@Builder
+function ValueSliderBuilder($$: ValueSliderParams) {
+  Column({ space: 2 }) {
+    Row() {
+      Text($$.title).fontSize(14).fontColor($r('app.color.text_color')).layoutWeight(1)
+      Text($$.value.value.toFixed($$.decimals)).fontSize(13).fontColor('#909399')
+    }.width('100%')
+
+    Slider({
+      value: $$.value.value,
+      min: $$.min,
+      max: $$.max,
+      step: $$.step,
+      style: SliderStyle.InSet
+    })
+      .selectedColor($r('app.color.main_color'))
+      .enableHapticFeedback(true)
+      .onChange((nextValue: number) => $$.onChange(nextValue))
+  }
+  .width('100%')
 }
 
 @CustomDialog
@@ -286,10 +285,10 @@ export struct AudioEffectDialog {
           .fontColor($r('app.color.text_color'))
           .width('100%')
 
-        TabSelector({
+        TabSelectorBuilder({
           labels: this.effectLabels,
           values: this.effectValues,
-          current: this.effect,
+          current: UIUtils.makeBinding<string>(() => this.effect),
           onSelect: (value: string): void => {
             this.effect = value
             this.applyCurrentConfig()
@@ -298,10 +297,10 @@ export struct AudioEffectDialog {
 
         if (this.effect === 'equalizer') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: EQ_LABELS,
               values: EQ_VALUES,
-              current: this.eqPreset,
+              current: UIUtils.makeBinding<string>(() => this.eqPreset),
               onSelect: (value: string): void => {
                 this.eqPreset = value
                 this.applyCurrentConfig()
@@ -359,10 +358,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'sound-field') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: SOUND_FIELD_LABELS,
               values: SOUND_FIELD_VALUES,
-              current: this.soundField,
+              current: UIUtils.makeBinding<string>(() => this.soundField),
               onSelect: (value: string): void => {
                 this.soundField = value
                 this.applyCurrentConfig()
@@ -375,10 +374,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'audio-separation') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: SEPARATION_LABELS,
               values: SEPARATION_VALUES,
-              current: this.separationOutput,
+              current: UIUtils.makeBinding<string>(() => this.separationOutput),
               onSelect: (value: string): void => {
                 this.separationOutput = value
                 this.applyCurrentConfig()
@@ -392,10 +391,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'voice-beautifier') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: BEAUTIFIER_LABELS,
               values: BEAUTIFIER_VALUES,
-              current: this.beautifier,
+              current: UIUtils.makeBinding<string>(() => this.beautifier),
               onSelect: (value: string): void => {
                 this.beautifier = value
                 this.applyCurrentConfig()
@@ -408,10 +407,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'environment') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: ENVIRONMENT_LABELS,
               values: ENVIRONMENT_VALUES,
-              current: this.environment,
+              current: UIUtils.makeBinding<string>(() => this.environment),
               onSelect: (value: string): void => {
                 this.environment = value
                 this.applyCurrentConfig()
@@ -424,19 +423,19 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'space-render') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: SPACE_MODE_LABELS,
               values: SPACE_MODE_VALUES,
-              current: this.spaceMode,
+              current: UIUtils.makeBinding<string>(() => this.spaceMode),
               onSelect: (value: string): void => {
                 this.spaceMode = value
                 this.applyCurrentConfig()
               }
             })
             if (this.spaceMode === 'position' || this.spaceMode === 'rotation') {
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.axis_x_m'),
-                value: this.spaceX,
+                value: UIUtils.makeBinding<number>(() => this.spaceX),
                 min: -5,
                 max: 5,
                 step: 0.1,
@@ -446,9 +445,9 @@ export struct AudioEffectDialog {
                   this.applyCurrentConfig()
                 }
               })
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.axis_y_m'),
-                value: this.spaceY,
+                value: UIUtils.makeBinding<number>(() => this.spaceY),
                 min: -5,
                 max: 5,
                 step: 0.1,
@@ -458,9 +457,9 @@ export struct AudioEffectDialog {
                   this.applyCurrentConfig()
                 }
               })
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.axis_z_m'),
-                value: this.spaceZ,
+                value: UIUtils.makeBinding<number>(() => this.spaceZ),
                 min: -5,
                 max: 5,
                 step: 0.1,
@@ -472,9 +471,9 @@ export struct AudioEffectDialog {
               })
             }
             if (this.spaceMode === 'rotation') {
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.surround_period_s'),
-                value: this.spaceTime,
+                value: UIUtils.makeBinding<number>(() => this.spaceTime),
                 min: 2,
                 max: 40,
                 step: 1,
@@ -484,19 +483,19 @@ export struct AudioEffectDialog {
                   this.applyCurrentConfig()
                 }
               })
-              TabSelector({
+              TabSelectorBuilder({
                 labels: DIRECTION_LABELS,
                 values: DIRECTION_VALUES,
-                current: this.spaceDirection,
+                current: UIUtils.makeBinding<string>(() => this.spaceDirection),
                 onSelect: (value: string): void => {
                   this.spaceDirection = value
                   this.applyCurrentConfig()
                 }
               })
             } else if (this.spaceMode === 'extension') {
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.extension_radius_m'),
-                value: this.spaceRadius,
+                value: UIUtils.makeBinding<number>(() => this.spaceRadius),
                 min: 1,
                 max: 5,
                 step: 0.1,
@@ -506,9 +505,9 @@ export struct AudioEffectDialog {
                   this.applyCurrentConfig()
                 }
               })
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.extension_angle'),
-                value: this.spaceAngle,
+                value: UIUtils.makeBinding<number>(() => this.spaceAngle),
                 min: 1,
                 max: 359,
                 step: 1,
@@ -526,27 +525,27 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'pure-voice-change') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: PURE_GENDER_LABELS,
               values: PURE_GENDER_VALUES,
-              current: this.pureGender,
+              current: UIUtils.makeBinding<string>(() => this.pureGender),
               onSelect: (value: string): void => {
                 this.pureGender = value
                 this.applyCurrentConfig()
               }
             })
-            TabSelector({
+            TabSelectorBuilder({
               labels: PURE_TYPE_LABELS,
               values: PURE_TYPE_VALUES,
-              current: this.pureType,
+              current: UIUtils.makeBinding<string>(() => this.pureType),
               onSelect: (value: string): void => {
                 this.pureType = value
                 this.applyCurrentConfig()
               }
             })
-            ValueSliderComponent({
+            ValueSliderBuilder({
               title: $r('app.string.pitch_auto'),
-              value: this.purePitch,
+              value: UIUtils.makeBinding<number>(() => this.purePitch),
               min: 0,
               max: 3,
               step: 0.1,
@@ -563,10 +562,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'general-voice-change') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: GENERAL_LABELS,
               values: GENERAL_VALUES,
-              current: this.generalType,
+              current: UIUtils.makeBinding<string>(() => this.generalType),
               onSelect: (value: string): void => {
                 this.generalType = value
                 this.applyCurrentConfig()
@@ -580,9 +579,9 @@ export struct AudioEffectDialog {
         } else if (this.effect === 'tempo-pitch') {
           Column({ space: 8 }) {
             if (!this.systemPlayer) {
-              ValueSliderComponent({
+              ValueSliderBuilder({
                 title: $r('app.string.speed'),
-                value: this.tempo,
+                value: UIUtils.makeBinding<number>(() => this.tempo),
                 min: 0.5,
                 max: 10,
                 step: 0.1,
@@ -593,9 +592,9 @@ export struct AudioEffectDialog {
                 }
               })
             }
-            ValueSliderComponent({
+            ValueSliderBuilder({
               title: $r('app.string.pitch'),
-              value: this.pitch,
+              value: UIUtils.makeBinding<number>(() => this.pitch),
               min: 0.1,
               max: 5,
               step: 0.1,
@@ -614,10 +613,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'hoa-space-render') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: HOA_LABELS,
               values: HOA_VALUES,
-              current: this.hoaLayout,
+              current: UIUtils.makeBinding<string>(() => this.hoaLayout),
               onSelect: (value: string): void => {
                 this.hoaLayout = value
                 this.applyCurrentConfig()
@@ -657,10 +656,10 @@ export struct AudioEffectDialog {
           .backgroundColor($r('sys.color.titlebar_icon_background_color'))
         } else if (this.effect === 'preset') {
           Column({ space: 8 }) {
-            TabSelector({
+            TabSelectorBuilder({
               labels: PRESET_LABELS,
               values: PRESET_VALUES,
-              current: this.currentPreset,
+              current: UIUtils.makeBinding<string>(() => this.currentPreset),
               onSelect: (value: string): void => {
                 this.currentPreset = value
                 const presetConfig = createPresetConfig(value)

@@ -2,9 +2,10 @@ import { ButtonFancyModifier, SymbolGlyphFancyModifier } from '../../common/Attr
 import { SCREEN_EXTEND_LIST } from '../../common/Constants'
 import type { PlayerControllerInterface } from '../../controller/PlayerControllerFactory'
 import VideoInfoUtil from '../../utils/VideoInfoUtil'
+import ToolsUtil from '../../utils/ToolsUtil'
 import { HiCar } from '../../utils/HiCarUtil'
 import HiCarLayout from '../../utils/HiCarLayout'
-import { uiMaterial } from '@kit.ArkUI'
+import { Binding, uiMaterial } from '@kit.ArkUI'
 import { MaterialCapability } from '../../common/MaterialCapability'
 
 @ComponentV2
@@ -14,31 +15,18 @@ export struct VideoTopComponent {
   @Param isAnySubtitleActive: boolean = false
   @Param lockRotation: boolean = false
   @Param keyboardSubtitleMenuVisible: boolean = false
+  // ArkUI wraps menu content passed through @BuilderParam for the native bindMenu API.
   @BuilderParam audioTrackMenuBuilder: () => void
   @BuilderParam videoTrackMenuBuilder: () => void
   @BuilderParam subtitlePanelComponent: () => void
   @BuilderParam danmakuMenuBuilder: () => void
   @BuilderParam chapterMenuBuilder: () => void
-  @Event onLockRotationClick: () => Promise<void> = async () => {
-  }
-
-  private get displayTitle(): string {
-    return VideoInfoUtil.getVideoTitle(this.titleOverride ?? this.player.nowPlaying?.title,
-      this.player.nowPlaying?.format ?? '')
-  }
-
-  @Event onKeyboardSubtitleMenuChange: (visible: boolean) => void = () => {
-  }
-  @Event onControlsOverlay: (name: string, visible: boolean) => void = () => {
-  }
-  @Event onExitVideoClick: () => void = () => {
-  }
-  @Event onSelectedTextChange: (_text: string) => void = () => {
-  }
-  @Event pipStateChange: () => void = () => {
-  }
-  @Event onOpenPersonalScreenExtend: () => void = () => {
-  }
+  @BuilderParam aspectMenuBuilder: () => void
+  @Event onLockRotationClick: () => Promise<void> = async () => {}
+  @Event onKeyboardSubtitleMenuChange: (visible: boolean) => void = () => {}
+  @Event onControlsOverlay: (name: string, visible: boolean) => void = () => {}
+  @Event onExitVideoClick: () => void = () => {}
+  @Event pipStateChange: () => void = () => {}
 
   build() {
     if (HiCar.enabled) {
@@ -85,7 +73,8 @@ export struct VideoTopComponent {
     })
 
     // 2. 视频标题 (占据中间主要空间)
-    Text(this.displayTitle)
+    Text(VideoInfoUtil.getVideoTitle(this.titleOverride ?? this.player.nowPlaying?.title,
+            this.player.nowPlaying?.format ?? ''))
       .fontSize(23)
       .fontWeight(FontWeight.Medium)
       .maxLines(1)
@@ -147,7 +136,15 @@ export struct VideoTopComponent {
       .attributeModifier(new ButtonFancyModifier(40, 40))
       .backgroundColor(Color.Transparent)
       .bindMenu(this.videoTrackMenuBuilder, {
-        onWillAppear: () => this.onControlsOverlay('video-track-menu', true),
+        onWillAppear: () => {
+          this.onControlsOverlay('video-track-menu', true)
+          const player = this.player
+          player.videoTracks.refresh().catch(() => {
+            if (this.player === player) {
+              ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.video_tracks_read_failed').id))
+            }
+          })
+        },
         onDidDisappear: () => this.onControlsOverlay('video-track-menu', false),
         systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
           style: uiMaterial.ImmersiveStyle.THICK
@@ -200,7 +197,7 @@ export struct VideoTopComponent {
       }
       .attributeModifier(new ButtonFancyModifier(80, 40))
       .backgroundColor(Color.Transparent)
-      .bindMenu(this.AspectMenu, {
+      .bindMenu(this.aspectMenuBuilder, {
         onWillAppear: () => this.onControlsOverlay('aspect-menu', true),
         onDidDisappear: () => this.onControlsOverlay('aspect-menu', false),
         systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
@@ -222,38 +219,29 @@ export struct VideoTopComponent {
       await this.onLockRotationClick()
     })
   }
+}
 
-  @Builder
-  AspectMenu() {
-    Menu() {
-      Repeat<SelectOption>(SCREEN_EXTEND_LIST)
-        .each((option: RepeatItem<SelectOption>) => {
-          MenuItem({ content: option.item.value })
-            .contentFontColor(this.isAspectRatioSelected(option.item.value as string) ? $r('sys.color.white') :
-              $r('app.color.text_color'))
-            .height(40)
-            .backgroundColor(this.isAspectRatioSelected(option.item.value as string) ? $r('app.color.main_color') :
-              Color.Transparent)
-            .borderRadius(16)
-            .onClick(() => {
-              this.selectAspectRatio(option.item.value as string)
-            })
-        })
-        .key((option: SelectOption) => option.value as string)
-    }
+@Builder
+export function VideoAspectMenuBuilder(selectedText: Binding<string | undefined>, onSelect: (text: string) => void) {
+  Menu() {
+    Repeat<SelectOption>(SCREEN_EXTEND_LIST)
+      .each((option: RepeatItem<SelectOption>) => {
+        MenuItem({ content: option.item.value })
+          .contentFontColor(isAspectRatioSelected(selectedText.value, option.item.value as string) ? $r('sys.color.white') :
+            $r('app.color.text_color'))
+          .height(40)
+          .backgroundColor(isAspectRatioSelected(selectedText.value, option.item.value as string) ? $r('app.color.main_color') :
+            Color.Transparent)
+          .borderRadius(16)
+          .onClick(() => {
+            onSelect(option.item.value as string)
+          })
+      })
+      .key((option: SelectOption) => option.value as string)
   }
+}
 
-  private isAspectRatioSelected(text: string): boolean {
-    const selected = this.player.selectedText
-    return selected === text || (text === VideoInfoUtil.screenExtendMap[4] &&
-      selected?.startsWith('自定义比例:') === true)
-  }
-
-  private selectAspectRatio(text: string): void {
-    if (text === VideoInfoUtil.screenExtendMap[4]) {
-      this.onOpenPersonalScreenExtend()
-      return
-    }
-    this.onSelectedTextChange(text)
-  }
+function isAspectRatioSelected(selected: string | undefined, text: string): boolean {
+  return selected === text || (text === VideoInfoUtil.screenExtendMap[4] &&
+    selected?.startsWith('自定义比例:') === true)
 }

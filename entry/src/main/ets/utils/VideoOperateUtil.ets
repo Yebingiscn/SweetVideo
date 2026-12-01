@@ -30,7 +30,6 @@ import { VideoStartTimeMode } from '../common/enum/VideoStartTimeMode'
 import { LanguageConfig } from '../common/LanguageConfig'
 import Preferences from '../database/Preferences'
 import PreferencesUtil from '../database/PreferencesUtil'
-import { XAnimation } from './AnimationUtil'
 import PermissionUtil from './PermissionUtil'
 import lazy SubtitleUtil from './SubtitleUtil'
 import { WindowUtil } from './WindowUtil'
@@ -132,15 +131,14 @@ export default class VideoOperateUtil {
 
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   static async fullScreenOrRotateScreen(screenWidth: number, screenHeight: number,
-    windowClass: Promise<window.Window | undefined>) {
-    const orientation =
-      await WindowUtil.fullScreenOperate(screenHeight, screenWidth, windowClass)
-    if (orientation) {
-      XAnimation.runWithAnimation(async () => {
-        (await windowClass)?.setPreferredOrientation(orientation)?.catch(() => {
-          salmonLogger.addLog(TAG, 'setPreferredOrientation error', true)
-        })
-      })
+    windowClass: Promise<window.Window | undefined>, rotationLocked?: boolean): Promise<void> {
+    try {
+      const orientation = await WindowUtil.fullScreenOperate(screenHeight, screenWidth, windowClass, rotationLocked)
+      if (orientation !== undefined) {
+        await (await windowClass)?.setPreferredOrientation(orientation)
+      }
+    } catch (error) {
+      salmonLogger.addLog(TAG, `全屏或旋转操作失败：${error}`, true)
     }
   }
 

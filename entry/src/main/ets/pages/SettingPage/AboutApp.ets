@@ -5,7 +5,10 @@ import { InfoConfirmDialog } from '../../component/Dialog/InfoConfirmDialog'
 import { DocMarkdown } from '../../component/common/DocMarkdown'
 import ToolsUtil from '../../utils/ToolsUtil'
 import { LiqD } from '../../component/common/LiqD'
-import { PrivacyPolicyComponent } from '../../component/VideoItemComponent/PrivacyPolicyComponent'
+import {
+  getPrivacyPolicySheetOptions,
+  PrivacyPolicyContentBuilder
+} from '../../component/VideoItemComponent/PrivacyPolicyComponent'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
 import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit.UIDesignKit'
@@ -153,12 +156,12 @@ export struct AboutApp {
             .textAlign(TextAlign.Center)
 
           if (this.isPresent) {
-            PrivacyPolicyComponent({
-              isPresent: this.isPresent,
-              onIsPresentChange: (v: boolean) => {
-                this.isPresent = v
-              }
-            })
+            Stack() {
+            }.bindSheet(this.isPresent, PrivacyPolicyContentBuilder((): void => {
+              this.isPresent = false
+            }), getPrivacyPolicySheetOptions((): void => {
+              this.isPresent = false
+            }))
           }
         }
       }

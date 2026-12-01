@@ -17,9 +17,14 @@ import TimeUtil from '../../utils/TimeUtil'
 import { DanmakuSession } from '../../utils/DanmakuSession'
 import type { DanmakuItem } from '../../utils/DanmakuCore'
 import { DanmakuOverlay } from '../../component/PlayerComponent/DanmakuOverlay'
-import { DanmakuMenuComponent } from '../../component/PlayerComponent/DanmakuMenuBuilder'
+import {
+  DanmakuAreaMenuBuilder,
+  DanmakuMenuBuilder,
+  DanmakuOpacitySliderBuilder,
+  DanmakuSizeSliderBuilder
+} from '../../component/PlayerComponent/DanmakuMenuBuilder'
 import PermissionUtil from '../../utils/PermissionUtil'
-import { BaseGestureHandlingProposal, uiMaterial, UIUtils, window } from '@kit.ArkUI'
+import { BaseGestureHandlingProposal, MutableBinding, uiMaterial, UIUtils, window } from '@kit.ArkUI'
 import { KeyCode, pointer } from '@kit.InputKit'
 import { KeyboardShortcuts, ShortcutAction } from '../../utils/KeyboardShortcuts'
 import ToolsUtil from '../../utils/ToolsUtil'
@@ -29,7 +34,7 @@ import { SurfaceScreenshotCapture, SurfaceScreenshotRequest } from '../../utils/
 import { VideoMetadata } from '../../interfaces/VideoMetadataInterface'
 import { PathUtils } from '../../utils/PathUtils'
 import { PlayerSideBarComponent } from '../../component/PlayerComponent/PlayerSideBarComponent'
-import { LockVideoBarComponent } from '../../component/PlayerComponent/LockVideoBarComponent'
+import { LockVideoBarBuilder } from '../../component/PlayerComponent/LockVideoBarComponent'
 import { GestureComponent } from '../../component/PlayerComponent/GestureComponent'
 import NavigationAddress, { PlayerEngine, PlayerParams } from '../../common/NavigationCommon'
 import WantProcessUtil from '../../utils/WantProcessUtil'
@@ -41,14 +46,15 @@ import { FastForwardPanelBuilder } from '../../component/PlayerComponent/FastFor
 import { SwipingPanelBuilder } from '../../component/PlayerComponent/SwipingPanelBuilder'
 import { SwipingPlayTimePanelBuilder } from '../../component/PlayerComponent/SwipingPlayTimePanelBuilder'
 import { SubtitleDisplayBuilder } from '../../component/PlayerComponent/SubtitleDisplayBuilder'
-import { Pc, Privacy, Setting } from '../../utils/ObservedUtil'
+import { Pc, Privacy, SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { AVPlayerController } from '../../controller/AVPlayerController/AVPlayerController'
 import { MpvController } from '../../controller/MpvController/MpvController'
+import type { MpvChapter } from '../../controller/MpvController/MpvTypes'
 import { MpvPlayerState } from '../../controller/MpvController/MpvPlayerState'
 import { PlayerControllerFactory, PlayerControllerInterface } from '../../controller/PlayerControllerFactory'
 import { PlaybackSessionController } from '../../controller/PlaybackSessionController'
 import { XComponents } from '../../component/PlayerComponent/XComponents'
-import { VideoLayoutComponent } from '../../component/PlayerComponent/VideoLayoutComponent'
+import HiCarLayout from '../../utils/HiCarLayout'
 import {
   AUTO_HIDE_SHOW_CONTROL_TIME,
   DEFAULT_ANGLE,
@@ -65,16 +71,17 @@ import { TimeOffsetDialog } from '../../component/Dialog/TimeOffsetDialog'
 import type { AudioOffsetEdit } from '../../controller/MpvController/MpvAudioController'
 import { MAX_AUDIO_TRACK_DELAY_MS, validAudioTrackDelay } from '../../controller/MpvController/AudioTrackDelayPolicy'
 import SubtitleUtil from '../../utils/SubtitleUtil'
-import { AudioTrackComponent } from '../../component/PlayerComponent/AudioTrackComponent'
-import { VideoTrackComponent } from '../../component/PlayerComponent/VideoTrackComponent'
+import { AudioTrackBuilder } from '../../component/PlayerComponent/AudioTrackComponent'
+import { VideoTrackBuilder } from '../../component/PlayerComponent/VideoTrackComponent'
 import { AVCastPickerBuilder } from '../../component/PlayerComponent/AVCastPickerBuilder'
-import { ChapterListComponent } from '../../component/PlayerComponent/ChapterListComponent'
-import { PlaybackSpeedMenuComponent } from '../../component/PlayerComponent/PlaybackSpeedComponent'
+import { ChapterListBuilder } from '../../component/PlayerComponent/ChapterListComponent'
+import { PlaybackSpeedListBuilder } from '../../component/PlayerComponent/PlaybackSpeedComponent'
 import { SubtitlePanelComponent } from '../../component/PlayerComponent/SubtitlePanelComponent'
 import { VideoButtonsComponent } from '../../component/PlayerComponent/VideoButtonsComponent'
-import { VideoSettingComponent } from '../../component/PlayerComponent/VideoSettingComponent'
+import { DiscTitleMenuBuilder, PlayerMenuItemsBuilder } from '../../component/PlayerComponent/VideoSettingComponent'
+import { PlaybackPolicyMenuComponent } from '../../component/PlayerComponent/PlaybackPolicyMenuComponent'
 import { VideoSliderComponent } from '../../component/PlayerComponent/VideoSliderComponent'
-import { VideoTopComponent } from '../../component/PlayerComponent/VideoTopComponent'
+import { VideoAspectMenuBuilder, VideoTopComponent } from '../../component/PlayerComponent/VideoTopComponent'
 import Preferences from '../../database/Preferences'
 import PlaybackExitCoordinator from '../../utils/PlaybackExitCoordinator'
 import { salmonLogger } from 'salmonlogger'
@@ -175,7 +182,7 @@ export struct VideoPlayer {
   @Local sideBarStatus: boolean = false
   @Consumer('pathStack') pathStack: NavPathStack = new NavPathStack()
   @Local isAdjustingSubtitleOffset: boolean = false
-  @Local lockRotation: boolean = false
+  private orientationRequest: Promise<void> | undefined = undefined
   @Local playerExitTransitionEnabled: boolean = false
   @Local danmaku: DanmakuSession = new DanmakuSession()
   @Local playbackSession: PlaybackSessionController = new PlaybackSessionController()
@@ -740,34 +747,16 @@ export struct VideoPlayer {
 
           Stack() {
             if ((this.player.showControl || this.foldHoverPlayback) && !this.player.isLock) {
-              VideoLayoutComponent({
-                player: this.player,
-                foldHoverPlayback: this.foldHoverPlayback,
-                VideoTop: () => {
-                  this.VideoTop()
-                },
-                VideoButtons: () => {
-                  this.VideoButtons()
-                },
-                VideoSlider: () => {
-                  this.VideoSlider()
-                },
-              })
+              this.VideoControlsLayout()
             }
 
             if ((this.player.showControl || this.foldHoverPlayback) && !HiCar.enabled) {
-              LockVideoBarComponent({
-                player: this.player,
-                foldHoverPlayback: this.foldHoverPlayback,
-                buttonsOnLeft: IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand),
-                onLockClick: () => {
+              LockVideoBarBuilder(UIUtils.makeBinding<PlayerControllerInterface>(() => this.player),
+                UIUtils.makeBinding<boolean>(() => IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)),
+                UIUtils.makeBinding<boolean>(() => this.foldHoverPlayback), () => {
                   this.player.isLock = !this.player.isLock
                   this.player.showControl = true
-                },
-                onCaptureScreen: () => {
-                  this.captureCurrentFrame()
-                }
-              })
+                }, () => this.captureCurrentFrame())
             }
           }
           .width('100%')
@@ -777,7 +766,7 @@ export struct VideoPlayer {
         .width('100%')
         .height('100%')
         .enableAnimation(false)
-        .autoHalfFold(!this.lockRotation && !HiCar.enabled)
+        .autoHalfFold(!this.player.rotationLocked && !HiCar.enabled)
         .onHoverStatusChange((event: HoverEventParam) => {
           if (this.isPageDisappearing || this.foldHoverPlayback === event.isHoverMode) {
             return
@@ -989,6 +978,76 @@ export struct VideoPlayer {
     .blur(Privacy.isPrivacyBackground ? PRIVACY_BACKGROUND_BLUR_AMOUNT : NO_BLUR_AMOUNT)
   }
 
+  @Builder
+  VideoControlsLayout() {
+    Column() {
+      Row() {
+        this.VideoTop()
+      }
+      .width('100%')
+      .height(HiCar.enabled ? 'auto' :
+        (this.foldHoverPlayback ? 64 : (WindowUtil.isPortrait(this.player.screenWidth, this.player.screenHeight) ? 90 : 80)))
+      .linearGradient({
+        angle: 0,
+        colors: [[Color.Transparent, 0], ['#90000000', 0.75]]
+      })
+      .padding({
+        left: HiCar.enabled ? 8 : (WindowUtil.isPortrait(this.player.screenWidth, this.player.screenHeight) ? 20 : 35),
+        right: HiCar.enabled ? 8 : 20,
+        top: HiCar.enabled || this.foldHoverPlayback ? 0 : SafeHeight.topSafeHeight
+      })
+      .transition(XAnimation.getAnimation('up', 0, false))
+      .justifyContent(FlexAlign.SpaceBetween)
+      .alignItems(VerticalAlign.Center)
+
+      Blank().hitTestBehavior(HitTestMode.None)
+
+      this.VideoControlsBottomBar()
+    }
+    .padding(HiCar.enabled ? {
+      left: HiCar.leftInset,
+      right: HiCar.rightInset,
+      top: HiCar.topInset,
+      bottom: HiCar.bottomInset
+    } : 0)
+    .width('100%')
+    .height('100%')
+    .hitTestBehavior(HitTestMode.None)
+    .justifyContent(FlexAlign.Start)
+    .alignItems(HiCar.enabled ? HorizontalAlign.Start : HorizontalAlign.Center)
+  }
+
+  @Builder
+  VideoControlsBottomBar() {
+    Column() {
+      Column({
+        space: HiCar.enabled ? 4 : (WindowUtil.isLongPortrait(this.player.screenWidth, this.player.screenHeight) ? 15 : 0)
+      }) {
+        if (!HiCar.enabled && WindowUtil.isLongPortrait(this.player.screenWidth, this.player.screenHeight)) {
+          this.VideoButtons()
+          this.VideoSlider()
+        } else {
+          this.VideoSlider()
+          this.VideoButtons()
+        }
+      }
+      .width(
+        HiCar.enabled ? HiCarLayout.controlWidth(this.player.screenWidth - HiCar.leftInset - HiCar.rightInset) : '100%')
+      .alignItems(HiCar.enabled ? HorizontalAlign.Start : HorizontalAlign.Center)
+    }
+    .width('100%')
+    .alignItems(HiCar.enabled ? HorizontalAlign.Start : HorizontalAlign.Center)
+    .height(HiCar.enabled || this.foldHoverPlayback ? 'auto' :
+      (WindowUtil.isPortrait(this.player.screenWidth, this.player.screenHeight) ? 180 : 'auto'))
+    .linearGradient({
+      angle: 180,
+      colors: [[Color.Transparent, 0], ['#90000000', 0.75]]
+    })
+    .padding(HiCar.enabled ? { left: 8, bottom: 4 } :
+      { bottom: SafeHeight.bottomSafeHeight == 0 ? 20 : SafeHeight.bottomSafeHeight })
+    .transition(XAnimation.getAnimation('bottom', 0, false))
+  }
+
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   @Builder
   VideoTop() {
@@ -1004,7 +1063,7 @@ export struct VideoPlayer {
       danmakuMenuBuilder: () => {
         this.DanmakuMenu()
       },
-      lockRotation: this.lockRotation,
+      lockRotation: this.player.rotationLocked,
       audioTrackMenuBuilder: () => {
         this.AudioTrackMenuBuilder()
       },
@@ -1014,47 +1073,33 @@ export struct VideoPlayer {
       subtitlePanelComponent: () => {
         this.SubtitleMenuBuilder()
       },
-      chapterMenuBuilder: this.player.hasChapterSupport() ? () => {
+      chapterMenuBuilder: () => {
         this.ChapterMenuBuilder()
-      } : () => {
+      },
+      aspectMenuBuilder: () => {
+        this.VideoAspectMenu()
       },
       onExitVideoClick: () => {
         salmonLogger.addLog(TAG, "点击退出视频按钮", false)
         this.exitVideo(0)
       },
-      onLockRotationClick: async () => {
-        this.lockRotation = !this.lockRotation
-        salmonLogger.addLog(TAG, `锁定旋转状态切换为：${this.lockRotation}`,
-          false)
-        const orientation = this.lockRotation ?
-          (this.player.screenWidth > this.player.screenHeight ? window.Orientation.AUTO_ROTATION_LANDSCAPE_RESTRICTED
-            : window.Orientation.AUTO_ROTATION_PORTRAIT_RESTRICTED)
-          : window.Orientation.AUTO_ROTATION_RESTRICTED
-        try {
-          XAnimation.runWithAnimation(async () => {
-            await (await this.getWindowClass())?.setPreferredOrientation(orientation)
-            salmonLogger.addLog(TAG, "窗口方向设置成功", false)
-          })
-        } catch (error) {
-          salmonLogger.addLog(TAG,
-            `屏幕旋转异常: ${error.code}:${error.message}`, true)
-        }
-        const toastMessage = this.lockRotation
-          ? ToolsUtil.getStringResource($r('app.string.open_rotation_lock').id)
-          : ToolsUtil.getStringResource($r('app.string.close_rotation_lock').id)
-        ToolsUtil.showToast(toastMessage)
-      },
-      onSelectedTextChange: (text: string) => {
-        PlayerViewportState.applyAspectRatio(this.player, text)
-        Preferences.saveScreenExtend(PathUtils.appContext!, text)
-      },
+      onLockRotationClick: () => this.runOrientationRequest(() => this.toggleRotationLock()),
       pipStateChange: async () => {
         await PiPWindowUtil.startPip()
         WindowUtil.minimizeClick(PathUtils.appContext!)
-      },
-      onOpenPersonalScreenExtend: () => {
-        this.personalScreenExtendDialog.open()
       }
+    })
+  }
+
+  @Builder
+  VideoAspectMenu() {
+    VideoAspectMenuBuilder(UIUtils.makeBinding<string | undefined>(() => this.player.selectedText), (text: string) => {
+      if (text === VideoInfoUtil.screenExtendMap[4]) {
+        this.personalScreenExtendDialog.open()
+        return
+      }
+      PlayerViewportState.applyAspectRatio(this.player, text)
+      Preferences.saveScreenExtend(PathUtils.appContext!, text)
     })
   }
 
@@ -1116,10 +1161,7 @@ export struct VideoPlayer {
       onSideBarStatusChange: (v: boolean) => {
         this.sideBarStatus = v
       },
-      onScreenRotationOrFullScreenClick: async () => {
-        await VideoOperateUtil.fullScreenOrRotateScreen(this.player.screenWidth, this.player.screenHeight,
-          this.getWindowClass())
-      },
+      onScreenRotationOrFullScreenClick: () => this.rotateOrToggleFullscreen(),
       onTogglePlaybackClick: () => {
         this.player.togglePlayback()
       },
@@ -1133,10 +1175,10 @@ export struct VideoPlayer {
 
   @Builder
   AudioTrackMenuBuilder() {
-    AudioTrackComponent({
-      player: this.player,
-      audioEffectActive: (this.getActiveAudioEffect()?.effect ?? 'off') !== 'off',
-      onSelect: (index: number) => {
+    AudioTrackBuilder(
+      UIUtils.makeBinding<PlayerControllerInterface>(() => this.player),
+      UIUtils.makeBinding<boolean>(() => (this.getActiveAudioEffect()?.effect ?? 'off') !== 'off'),
+      (index: number) => {
         this.closeTimeOffsetEdits()
         this.player.audioController.selectAudioTrackByIndex(index)
         if (!(this.player instanceof MpvController)) {
@@ -1145,15 +1187,14 @@ export struct VideoPlayer {
             this.player.audioController.getAudioTrackCount())
         }
       },
-      onOffset: () => this.openAudioOffset(),
-      onAudioEffects: () => {
+      () => this.openAudioOffset(),
+      () => {
         if (this.player instanceof AVPlayerController && !this.player.supportsAudioEffects) {
           ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.system_effect_pcm_required').id))
           return
         }
         this.audioEffectDialog.open()
-      }
-    })
+      })
   }
 
   private getActiveAudioEffect(): AudioEffectConfig | undefined {
@@ -1166,23 +1207,19 @@ export struct VideoPlayer {
 
   @Builder
   VideoTrackMenuBuilder() {
-    VideoTrackComponent({ player: this.player })
+    VideoTrackBuilder(UIUtils.makeBinding<PlayerControllerInterface>(() => this.player))
   }
 
   @Builder
   ChapterMenuBuilder() {
-    ChapterListComponent({
-      player: this.player,
-      onSelect: (index: number) => {
-        this.player.seekToChapter(index)
-      }
-    })
+    ChapterListBuilder(UIUtils.makeBinding<MpvChapter[]>(() =>
+    this.player instanceof MpvController ? this.player.chapterList : []),
+      (index: number) => this.player.seekToChapter(index))
   }
 
   @Builder
   VideoSettingBuilder() {
-    VideoSettingComponent({
-      player: this.player,
+    PlaybackPolicyMenuComponent({
       sleepTimer: this.playbackSession.sleepTimer,
       abLoop: this.playbackSession.policy.abLoop,
       openingEnding: this.playbackSession.policy.openingEnding,
@@ -1190,60 +1227,95 @@ export struct VideoPlayer {
       onSetIntro: (): void => this.saveOpeningEndingPoint('start'),
       onSetOutro: (): void => this.saveOpeningEndingPoint('end'),
       onClearOpeningEnding: (): void => this.saveOpeningEndingPoint('clear'),
-      forward_80_s: (time: number) => {
-        salmonLogger.addLog(TAG, `执行快进80秒操作，目标时间：${time}`, false)
-        this.player.seekTime(time)
-      },
       onStartTimer: (time: number) => this.playbackSession.sleepTimer.start(time),
       onCancelTimer: () => this.playbackSession.sleepTimer.cancel(),
       onEndCurrent: () => this.playbackSession.stopAfterCurrent(),
       onCustomTimer: (): void => {
         this.sleepTimerDialog.open()
       },
-      toggleListenVideo: () => {
-        this.player.toggleListenVideo()
-      },
-      captureScreen: () => {
-        this.captureCurrentFrame()
-      },
       onSetPointA: () => this.saveAbPoint('A'),
       onSetPointB: () => this.saveAbPoint('B'),
       onClearAbLoop: () => this.saveAbPoint('clear'),
-      onScreenMirror: () => {
-        this.player.angle === DEFAULT_ANGLE ? this.player.angle = MIRRORED_ANGLE : this.player.angle = DEFAULT_ANGLE
-      },
       onABCircleStatusClick: () => {
         if (!this.playbackSession.toggleAbLoop()) {
           ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.ab_loop_invalid_range').id))
         }
       },
+      additionalItems: (): void => {
+        this.PlayerSettingsItems()
+      }
+    })
+  }
+
+  @Builder
+  PlayerSettingsItems() {
+    PlayerMenuItemsBuilder({
+      player: this.player,
+      discTitleMenu: () => {
+        this.PlayerDiscTitleMenu()
+      },
+      onForward: (time: number) => {
+        salmonLogger.addLog(TAG, "执行快进80秒操作，目标时间：" + time, false)
+        this.player.seekTime(time)
+      },
+      onScreenMirror: () => {
+        this.player.angle === DEFAULT_ANGLE ? this.player.angle = MIRRORED_ANGLE : this.player.angle = DEFAULT_ANGLE
+      },
       onSwitchPlayerEngine: (targetEngine: string) => {
         this.switchPlayerEngine(targetEngine, 'manual switch').catch(() => {
         })
       },
+      toggleListenVideo: () => {
+        this.player.toggleListenVideo()
+      }
+    })
+  }
+
+  @Builder
+  PlayerDiscTitleMenu() {
+    DiscTitleMenuBuilder(UIUtils.makeBinding<PlayerControllerInterface>(() => this.player))
+  }
+
+  private bindDanmaku(): MutableBinding<DanmakuSession> {
+    return UIUtils.makeBinding<DanmakuSession>(() => this.danmaku, (session: DanmakuSession) => {
+      this.danmaku = session
     })
   }
 
   @Builder
   DanmakuMenu() {
-    DanmakuMenuComponent({
-      session: this.danmaku,
-      onOffset: () => this.openDanmakuOffset(),
-      onImport: () => {
-        this.danmaku.importFile((): string => this.danmakuMediaKey())
-      }
+    DanmakuMenuBuilder(this.bindDanmaku(), () => {
+      this.danmaku.importFile((): string => this.danmakuMediaKey())
+    }, () => this.openDanmakuOffset(), () => {
+      this.DanmakuAreaMenu()
+    }, () => {
+      this.DanmakuSizeSlider()
+    }, () => {
+      this.DanmakuOpacitySlider()
     })
   }
 
   @Builder
+  DanmakuAreaMenu() {
+    DanmakuAreaMenuBuilder(this.bindDanmaku())
+  }
+
+  @Builder
+  DanmakuSizeSlider() {
+    DanmakuSizeSliderBuilder(this.bindDanmaku())
+  }
+
+  @Builder
+  DanmakuOpacitySlider() {
+    DanmakuOpacitySliderBuilder(this.bindDanmaku())
+  }
+
+  @Builder
   PlaybackSpeedMenuBuilder() {
-    PlaybackSpeedMenuComponent({
-      player: this.player,
-      onSpeedChange: (speed: number) => {
-        this.gestures.longPressSpeed.unlock()
-        this.player.updatePlaybackSpeed(speed)
-        this.player.savePlayerSpeed(PathUtils.appContext!)
-      }
+    PlaybackSpeedListBuilder(UIUtils.makeBinding<number>(() => this.player.speed), (speed: number) => {
+      this.gestures.longPressSpeed.unlock()
+      this.player.updatePlaybackSpeed(speed)
+      this.player.savePlayerSpeed(PathUtils.appContext!)
     })
   }
 
@@ -1496,8 +1568,7 @@ export struct VideoPlayer {
         }
         break
       case ShortcutAction.FULLSCREEN:
-        await VideoOperateUtil.fullScreenOrRotateScreen(this.player.screenWidth, this.player.screenHeight,
-          this.getWindowClass())
+        await this.rotateOrToggleFullscreen()
         break
       case ShortcutAction.ESCAPE:
         if (this.sideBarStatus) {
@@ -1508,7 +1579,8 @@ export struct VideoPlayer {
             salmonLogger.addLog(TAG, 'requestFocus player_surface_focus error:' + error, true)
           }
         } else {
-          await WindowUtil.exitFullScreen(this.getWindowClass(), this.player.screenWidth, this.player.screenHeight)
+          await this.runOrientationRequest(() => WindowUtil.exitFullScreen(this.getWindowClass(),
+            this.player.screenWidth, this.player.screenHeight, this.player.rotationLocked))
         }
         break
       case ShortcutAction.BACK:
@@ -1954,12 +2026,56 @@ export struct VideoPlayer {
     }
   }
 
+  private async runOrientationRequest(action: () => Promise<void>): Promise<void> {
+    if (this.orientationRequest || this.isPageDisappearing || this.playbackSession.isSwitching || HiCar.enabled) {
+      return
+    }
+    const request = action()
+    this.orientationRequest = request
+    try {
+      await request
+    } finally {
+      this.orientationRequest = undefined
+    }
+  }
+
+  @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
+  private async toggleRotationLock(): Promise<void> {
+    const targetWindow = await this.getWindowClass()
+    if (!targetWindow || this.isPageDisappearing) {
+      return
+    }
+    const player = this.player
+    const wasLocked = player.rotationLocked
+    // 等窗口确认切换完成后再放行引擎的智能横屏。
+    player.rotationLocked = true
+    try {
+      await targetWindow.setPreferredOrientation(wasLocked ?
+        window.Orientation.AUTO_ROTATION_RESTRICTED : window.Orientation.LOCKED)
+    } catch (error) {
+      player.rotationLocked = wasLocked
+      salmonLogger.addLog(TAG, `切换旋转锁定失败：${error}`, true)
+      return
+    }
+    player.rotationLocked = !wasLocked
+    if (!this.isPageDisappearing) {
+      const message = player.rotationLocked ? $r('app.string.open_rotation_lock') : $r('app.string.close_rotation_lock')
+      ToolsUtil.showToast(ToolsUtil.getStringResource(message.id))
+    }
+  }
+
+  private async rotateOrToggleFullscreen(): Promise<void> {
+    await this.runOrientationRequest(() => VideoOperateUtil.fullScreenOrRotateScreen(this.player.screenWidth,
+      this.player.screenHeight, this.getWindowClass(), this.player.rotationLocked))
+  }
+
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   private async restoreAutomaticOrientation(): Promise<void> {
     if (HiCar.enabled) {
       return
     }
     try {
+      await this.orientationRequest
       await (await this.getWindowClass())?.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED)
     } catch (error) {
       salmonLogger.addLog(TAG, `恢复自动旋转失败：${error}`, true)
@@ -2044,6 +2160,7 @@ export struct VideoPlayer {
       this.gestures.reset()
       await PiPWindowUtil.destroyPipController()
       await framePreviewSession.release()
+      await this.orientationRequest
       const nextPlayer = await this.playbackSession.switchEngine(oldPlayer, targetEngine, resumePlayback)
       if (this.isPageDisappearing || this.player !== oldPlayer) {
         await nextPlayer.release()

@@ -1,8 +1,8 @@
 import { UsbAudioSession } from '../../utils/UsbAudioSession'
 import ToolsUtil from '../../utils/ToolsUtil'
-import { SettingsMenuItem } from '../../component/SettingComponent/SettingsMenuItem'
-import { SettingsSegmentButtonItem } from '../../component/SettingComponent/SettingsSegmentButtonItem'
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsMenuItemBuilder } from '../../component/SettingComponent/SettingsMenuItem'
+import { SettingsSegmentButtonItemBuilder } from '../../component/SettingComponent/SettingsSegmentButtonItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
 import {
   ButtonFancyModifier,
@@ -59,7 +59,7 @@ export struct EngineSettingPage {
     HdsNavDestination() {
       List({ scroller: this.listScroller }) {
         ListItem() {
-          SettingsMenuItem({
+          SettingsMenuItemBuilder({
             symbol: $r('sys.symbol.play_round_rectangle'),
             message: ToolsUtil.getStringResource($r('app.string.default_player_engine').id),
             list: VideoInfoUtil.playerEngineList,
@@ -73,7 +73,7 @@ export struct EngineSettingPage {
 
         ListItem() {
           Column({ space: 4 }) {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.pin'),
               message: ToolsUtil.getStringResource($r('app.string.exact_seek').id),
               enable: Setting.exactSeek,
@@ -91,7 +91,7 @@ export struct EngineSettingPage {
         }
 
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: $r('sys.symbol.wand_and_stars'),
             message: ToolsUtil.getStringResource($r('app.string.mpv_quality_boost').id),
             tag: 'VIP',
@@ -106,7 +106,7 @@ export struct EngineSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.hdr'),
             message: ToolsUtil.getStringResource($r('app.string.sdr_to_hdr').id),
             tag: 'VIP',
@@ -120,7 +120,7 @@ export struct EngineSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.camera_master_ai'),
             message: ToolsUtil.getStringResource($r('app.string.super_resolution').id),
             tag: 'VIP',
@@ -147,7 +147,7 @@ export struct EngineSettingPage {
         }
 
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: $r('sys.symbol.hardware'),
             message: ToolsUtil.getStringResource($r('app.string.mpv_decoding_prefix').id) +
               this.getMPVDecodeInfo(Setting.mpvDecodingMethod),
@@ -162,7 +162,7 @@ export struct EngineSettingPage {
 
         ListItem() {
           Column({ space: 4 }) {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.hardware'),
               message: ToolsUtil.getStringResource($r('app.string.mpv_deinterlace').id),
               enable: Setting.mpvAutoDeinterlace,
@@ -181,7 +181,7 @@ export struct EngineSettingPage {
 
         ListItem() {
           Column({ space: 4 }) {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.hardware'),
               message: ToolsUtil.getStringResource($r('app.string.mpv_passthrough').id),
               enable: Setting.mpvAudioPassthrough,
@@ -200,7 +200,7 @@ export struct EngineSettingPage {
 
         ListItem() {
           Column({ space: 4 }) {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.hardware'),
               message: ToolsUtil.getStringResource($r('app.string.mpv_usb_exclusive').id),
               enable: Setting.mpvUsbExclusive,
@@ -212,7 +212,7 @@ export struct EngineSettingPage {
             Text($r('app.string.mpv_usb_exclusive_desc'))
               .fontSize(12).fontColor($r('sys.color.font_secondary'))
               .padding({ left: 16, right: 16, bottom: 12 })
-            SettingsMenuItem({
+            SettingsMenuItemBuilder({
               symbol: $r('sys.symbol.hardware'),
               message: ToolsUtil.getStringResource($r('app.string.usb_audio_device').id),
               list: this.usbNames,
@@ -223,7 +223,7 @@ export struct EngineSettingPage {
                 this.saveUsb()
               }
             })
-            SettingsMenuItem({
+            SettingsMenuItemBuilder({
               symbol: $r('sys.symbol.hardware'),
               message: 'USB 音量控制方式',
               list: ['自动', '硬件音量', '数字音量', '原始电平'],
@@ -237,7 +237,7 @@ export struct EngineSettingPage {
               '自动优先硬件音量，不可用时使用数字音量。自动／数字音量允许 PCM 格式转换，不能保证位完美；原始电平不调节音量。DSD 直出仅支持硬件音量。下次打开媒体生效。')
               .fontSize(12).fontColor($r('sys.color.font_secondary'))
               .padding({ left: 16, right: 16, bottom: 12 })
-            SettingsMenuItem({
+            SettingsMenuItemBuilder({
               symbol: $r('sys.symbol.hardware'),
               message: ToolsUtil.getStringResource($r('app.string.dsd_output_mode').id),
               list: [$r('app.string.off'), 'DoP', $r('app.string.native_dsd')],
@@ -259,7 +259,7 @@ export struct EngineSettingPage {
         }
 
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: $r('sys.symbol.rays'),
             message: ToolsUtil.getStringResource($r('app.string.mpv_gpu_backend').id),
             tag: 'VIP',

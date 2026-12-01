@@ -2,7 +2,7 @@ import MediaLibraryService from '../../utils/MediaLibraryService'
 import { DeleteType } from '../../common/enum/DeleteType'
 import { VideoSource } from '../../common/enum/VideoSource'
 import DataSyncUtil from '../../utils/DataSyncUtil'
-import { DeleteOptionsGroup } from './DeleteOptionsGroup'
+import { DeleteOptionsBuilder } from './DeleteOptionsGroup'
 
 function itemUri() {
   const item = DataSyncUtil.editingVideo
@@ -38,7 +38,7 @@ export struct VideoDeleteDialog {
         .textAlign(TextAlign.Start)
         .lineHeight(22)
 
-      DeleteOptionsGroup({
+      DeleteOptionsBuilder({
         deleteOption: this.deleteOption,
         permanentDeleteVisibility: this.permanentDeleteVisibility,
         moveToRecentVisibility: this.moveToRecentVisibility,

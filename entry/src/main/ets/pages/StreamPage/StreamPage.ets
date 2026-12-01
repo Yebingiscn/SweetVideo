@@ -5,7 +5,7 @@ import Preferences from '../../database/Preferences'
 import { PathUtils } from '../../utils/PathUtils'
 import DataSyncUtil from '../../utils/DataSyncUtil'
 import ToolsUtil from '../../utils/ToolsUtil'
-import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
+import { LengthMetrics, uiMaterial, UIUtils } from '@kit.ArkUI'
 import {
   ButtonFancyModifier,
   LightMaterialModifier,
@@ -15,9 +15,9 @@ import {
 import { SortField } from '../../common/enum/SortField'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit.UIDesignKit'
-import { SortMenuComponent } from '../../component/common/SortMenuComponent'
+import { VIDEO_SORT_MENU_ITEMS, SortMenuBuilder } from '../../component/common/SortMenuComponent'
 
-import { SearchComponent } from '../../component/VideoItemComponent/SearchComponent'
+import { SearchFieldBuilder } from '../../component/VideoItemComponent/SearchComponent'
 import { EditStreamDialog } from '../../component/Dialog/EditStreamDialog'
 import { AddNetworkStreamDialog } from '../../component/Dialog/AddNetworkStreamDialog'
 import { InfoConfirmDialog } from '../../component/Dialog/InfoConfirmDialog'
@@ -127,12 +127,11 @@ export struct StreamPage {
   @Builder
   SearchBuilder() {
     Row({ space: 10 }) {
-      SearchComponent({
+      SearchFieldBuilder({
         controller: this.searchController,
-        searchValue: this.searchValue,
-        onSearchValueChange: (v: string) => {
+        searchValue: UIUtils.makeBinding<string>(() => this.searchValue, (v: string) => {
           this.searchValue = v
-        },
+        }),
         onChange: () => {
           if (this.searchValue.trim() === '') {
             this.networkStreams = this.allStreams
@@ -155,7 +154,15 @@ export struct StreamPage {
         .backdropBlur(150)
         .attributeModifier(new ButtonFancyModifier(35, 35))
         .transition(XAnimation.getAnimation('right', 0, false))
-        .bindMenu(this.SortMenuBuilder, {
+        .bindMenu(SortMenuBuilder({
+          currentSortField: this.currentSortField,
+          currentSortAsc: this.currentSortAsc,
+          pinyinSort: this.pinyinSort,
+          pinyinSortField: SortField.NAME,
+          items: VIDEO_SORT_MENU_ITEMS,
+          onSort: (field: SortField, defaultAsc: boolean): void => void this.handleSort(field, defaultAsc),
+          onPinyinSortChange: (value: boolean): void => void this.handlePinyinSortChange(value)
+        }), {
           showInSubWindow: false, systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
             style: uiMaterial.ImmersiveStyle.THICK
           }) : undefined
@@ -166,49 +173,6 @@ export struct StreamPage {
     .width('95%')
     .justifyContent(FlexAlign.Start)
     .animation({ duration: 300, curve: Curve.Ease })
-  }
-
-  @Builder
-  SortMenuBuilder() {
-    SortMenuComponent({
-      currentSortField: this.currentSortField,
-      currentSortAsc: this.currentSortAsc,
-      pinyinSort: this.pinyinSort,
-      pinyinSortField: SortField.NAME,
-      items: [
-        {
-          field: SortField.RECENT_PLAY,
-          textResource: $r('app.string.sort_by_recent_play'),
-          onAction: (): void => {
-            void this.handleSort(SortField.RECENT_PLAY, false)
-          }
-        },
-        {
-          field: SortField.DATETIME,
-          textResource: $r('app.string.sort_by_datetime'),
-          onAction: (): void => {
-            void this.handleSort(SortField.DATETIME, false)
-          }
-        },
-        {
-          field: SortField.TIME,
-          textResource: $r('app.string.sort_by_time'),
-          onAction: (): void => {
-            void this.handleSort(SortField.TIME, false)
-          }
-        },
-        {
-          field: SortField.NAME,
-          textResource: $r('app.string.sort_by_name'),
-          onAction: (): void => {
-            void this.handleSort(SortField.NAME, true)
-          }
-        }
-      ],
-      onPinyinSortChange: (value: boolean): void => {
-        void this.handlePinyinSortChange(value)
-      }
-    })
   }
 
   @Builder

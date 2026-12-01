@@ -60,6 +60,9 @@ export class FileProcessorUtil {
       }
     }
 
+    // 启动并发任务前为本批确定续导目标。
+    const existingTargets = importRootUri && !fileFolder ?
+      FileFolderUtil.findExistingImportTargets(context, fileList) : undefined
     const chunks = FileProcessorUtil.splitListIntoChunks(fileList)
     const privateMode = PrivacySpaceUtil.getPrivacyMode() === true && !importRootUri
     const subtitleImport = new LocalSubtitleImport()
@@ -80,7 +83,7 @@ export class FileProcessorUtil {
 
           try {
             const handled = importRootUri ? await SelectFileUtil.addFile(
-              context, sandbox_video, sandbox_path, uri, video_meta_data, fileFolder,
+              context, sandbox_video, sandbox_path, uri, video_meta_data, fileFolder ?? existingTargets?.get(uri),
               false, false, importRootUri, importRootFolderName, importBatch, subtitleImport
             ) : await SelectFileUtil.addFile(
               context, sandbox_video, sandbox_path, uri, video_meta_data, fileFolder,

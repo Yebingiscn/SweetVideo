@@ -31,9 +31,9 @@ import ToolsUtil from '../../utils/ToolsUtil'
 import { FileFolderMenu } from '../FileFolderComponent/FileFolderMenu'
 import { FolderMenuActions } from '../FileFolderComponent/FileFolderSelectBuilder'
 import { MaskComponent } from '../SideBarComponent/MaskComponent'
-import { SearchComponent } from './SearchComponent'
-import { SortMenuComponent } from '../common/SortMenuComponent'
-import { uiMaterial } from '@kit.ArkUI'
+import { SearchFieldBuilder } from './SearchComponent'
+import { VIDEO_SORT_MENU_ITEMS, SortMenuBuilder } from '../common/SortMenuComponent'
+import { uiMaterial, UIUtils } from '@kit.ArkUI'
 import MediaLibraryService from '../../utils/MediaLibraryService'
 import { HiCar } from '../../utils/HiCarUtil'
 import IntellectualGripPostureUtil from '../../utils/IntellectualGripPostureUtil'
@@ -315,7 +315,6 @@ export struct VideoView {
         currentSortAsc: this.currentSortAsc,
         pinyinSort: this.pinyinSort,
         searchBarHidden: this.searchBarHidden,
-        contentWidth: this.availableWidth,
         onScrollDirectionChange: (isUp: boolean) => {
           if (HiCar.enabled || this.is_edit || this.videoListController.directoryFolderSelection ||
             this.searchBarHidden === isUp) {
@@ -394,14 +393,13 @@ export struct VideoView {
           .transition(XAnimation.getAnimation('left', 0, false))
         }
 
-        SearchComponent({
+        SearchFieldBuilder({
           focusId: 'home-search',
           controller: this.searchController,
-          searchValue: this._searchValue,
-          onSearchValueChange: (v: string) => {
+          searchValue: UIUtils.makeBinding<string>(() => this._searchValue, (v: string) => {
             this._searchValue = v
             this.onSearchValueChange(v)
-          },
+          }),
           onSubmit: (value: string) => {
             if (value == '') {
               if (!this.videoListController.directoryMode && this.videoListController.videoMetaDataList.length == 0) {
@@ -447,7 +445,15 @@ export struct VideoView {
               .attributeModifier(new SymbolGlyphFancyModifier(25, '', ''))
           }
           .attributeModifier(new ButtonFancyModifier(HiCar.enabled ? 56 : 40, HiCar.enabled ? 56 : 40))
-          .bindMenu(this.SortMenuBuilder,
+          .bindMenu(SortMenuBuilder({
+            currentSortField: this.currentSortField,
+            currentSortAsc: this.currentSortAsc,
+            pinyinSort: this.pinyinSort,
+            pinyinSortField: SortField.NAME,
+            items: VIDEO_SORT_MENU_ITEMS,
+            onSort: (field: SortField, defaultAsc: boolean): void => this.handleSort(field, defaultAsc),
+            onPinyinSortChange: (value: boolean): void => this.handlePinyinSortChange(value)
+          }),
             {
               hapticFeedbackMode: HapticFeedbackMode.ENABLED,
               systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
@@ -583,39 +589,6 @@ export struct VideoView {
     .height(36)
     .alignItems(VerticalAlign.Center)
     .margin({ top: 4 })
-  }
-
-  @Builder
-  SortMenuBuilder() {
-    SortMenuComponent({
-      currentSortField: this.currentSortField,
-      currentSortAsc: this.currentSortAsc,
-      pinyinSort: this.pinyinSort,
-      pinyinSortField: SortField.NAME,
-      items: [
-        {
-          field: SortField.RECENT_PLAY,
-          textResource: $r('app.string.sort_by_recent_play'),
-          onAction: (): void => this.handleSort(SortField.RECENT_PLAY, false)
-        },
-        {
-          field: SortField.DATETIME,
-          textResource: $r('app.string.sort_by_datetime'),
-          onAction: (): void => this.handleSort(SortField.DATETIME, false)
-        },
-        {
-          field: SortField.TIME,
-          textResource: $r('app.string.sort_by_time'),
-          onAction: (): void => this.handleSort(SortField.TIME, false)
-        },
-        {
-          field: SortField.NAME,
-          textResource: $r('app.string.sort_by_name'),
-          onAction: (): void => this.handleSort(SortField.NAME, true)
-        }
-      ],
-      onPinyinSortChange: (value: boolean): void => this.handlePinyinSortChange(value)
-    })
   }
 
   @Builder

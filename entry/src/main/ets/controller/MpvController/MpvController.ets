@@ -169,6 +169,7 @@ export class MpvController implements PlayerControllerInterface {
   @Trace longPress: boolean = false
   @Trace speedLocked: boolean = false
   @Trace isLock: boolean = false
+  @Trace rotationLocked: boolean = false
   playbackPolicy: PlaybackPolicyCallbacks | undefined = undefined
   @Trace osdVisibility: boolean = false
   @Trace debugInfoVisible: boolean = false
@@ -1619,8 +1620,8 @@ export class MpvController implements PlayerControllerInterface {
     const videoWidth = this.nowPlaying?.size[0] || 0
     const videoHeight = this.nowPlaying?.size[1] || 0
     this.landscapeVideo = VideoOperateUtil.isLandscapeVideo(videoWidth, videoHeight, this.selectedText)
-    if (HiCar.enabled || !this.smartRotationAllowed || !Setting.smartRotation || !this.landscapeVideo ||
-      this.screenWidth <= 0 || this.screenHeight <= this.screenWidth) {
+    if (HiCar.enabled || this.rotationLocked || !this.smartRotationAllowed || !Setting.smartRotation ||
+      !this.landscapeVideo || this.screenWidth <= 0 || this.screenHeight <= this.screenWidth) {
       return
     }
 
@@ -1629,7 +1630,7 @@ export class MpvController implements PlayerControllerInterface {
       : window.Orientation.AUTO_ROTATION_RESTRICTED
     try {
       const targetWindow = await this.windowClass
-      if (HiCar.enabled || !targetWindow || !this.smartRotationAllowed ||
+      if (HiCar.enabled || !targetWindow || this.rotationLocked || !this.smartRotationAllowed ||
         requestGeneration !== this.playRequestGeneration) {
         return
       }
@@ -1694,9 +1695,8 @@ export class MpvController implements PlayerControllerInterface {
     }
     this.initialStartHandledByLoad = false
     this.nowPlaying!.time = this.getDuration()
-    if (!HiCar.enabled && this.smartRotationAllowed && !this.initialSmartRotationRequested && Setting.smartRotation &&
-      this.landscapeVideo &&
-      this.screenHeight > this.screenWidth) {
+    if (!HiCar.enabled && !this.rotationLocked && this.smartRotationAllowed && !this.initialSmartRotationRequested &&
+      Setting.smartRotation && this.landscapeVideo && this.screenHeight > this.screenWidth) {
       salmonLogger.addLog(TAG, "智能旋转条件满足，开始设置方向", false)
       const proportion =
         Math.max(this.screenWidth, this.screenHeight) / Math.min(this.screenWidth, this.screenHeight)
@@ -1706,9 +1706,11 @@ export class MpvController implements PlayerControllerInterface {
       if (HiCar.enabled || generation !== this.postLoadTaskGeneration || !this.smartRotationAllowed) {
         return
       }
-      targetWindow?.setPreferredOrientation(orientation)?.catch(() => {
-        salmonLogger.addLog(TAG, "设置窗口方向失败", true)
-      })
+      if (!this.rotationLocked) {
+        targetWindow?.setPreferredOrientation(orientation)?.catch(() => {
+          salmonLogger.addLog(TAG, "设置窗口方向失败", true)
+        })
+      }
     }
     if (generation !== this.postLoadTaskGeneration || !this.engineAdapter.isMediaLoaded()) {
       return
@@ -1909,7 +1911,7 @@ export class MpvController implements PlayerControllerInterface {
         this.userListener?.emit('videoSizeReady', 0)
         if (this.postLoadTasksExecuted) {
           this.setRotation()
-          if (!HiCar.enabled && !this.initialSmartRotationRequested && Setting.smartRotation &&
+          if (!HiCar.enabled && !this.rotationLocked && !this.initialSmartRotationRequested && Setting.smartRotation &&
             this.landscapeVideo &&
             this.screenHeight > this.screenWidth) {
             const proportion =
@@ -1918,7 +1920,8 @@ export class MpvController implements PlayerControllerInterface {
               : window.Orientation.AUTO_ROTATION_RESTRICTED
             const generation = this.postLoadTaskGeneration
             this.windowClass?.then(w => {
-              if (!HiCar.enabled && generation === this.postLoadTaskGeneration && this.smartRotationAllowed) {
+              if (!HiCar.enabled && !this.rotationLocked && generation === this.postLoadTaskGeneration &&
+                this.smartRotationAllowed) {
                 w?.setPreferredOrientation(orientation)?.catch(() => {
                 })
               }

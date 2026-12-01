@@ -1,4 +1,4 @@
-import { CircleShape, display, PathShape } from '@kit.ArkUI'
+import { Binding, CircleShape, display, PathShape, UIUtils } from '@kit.ArkUI'
 import { salmonLogger } from 'salmonlogger'
 
 const commands =
@@ -125,11 +125,7 @@ export struct LiqD {
             .scale({ x: this.sc, y: this.sc })
         }
 
-        BlurText({
-          Text: "LiqD",
-          FontSize: 80,
-          effect: this.effect
-        })
+        BlurTextBuilder('LiqD', 80, UIUtils.makeBinding<BackgroundEffectOptions>(() => this.effect))
       }
     }
     .id("LiqD")
@@ -149,35 +145,18 @@ export struct LiqD {
   }
 }
 
-
-@ComponentV2
-export struct BlurText {
-  @Param @Require Text: ResourceStr
-  @Param @Require FontSize: number
-  @Param MaxLines: number | undefined = 1
-  @Param FontWeight: FontWeight | number = FontWeight.Bolder
-  @Param TextAlign: TextAlign = TextAlign.Start
-  @Param Opacity: number = 1
-  @Param effect: BackgroundEffectOptions = {
-    radius: 40,
-    saturation: 1.3,
-    brightness: 1.4,
-    color: "#34ffffff"
+@Builder
+function BlurTextBuilder(text: ResourceStr, fontSize: number, effect: Binding<BackgroundEffectOptions>) {
+  Stack() {
+    Text(text)
+      .fontSize(fontSize)
+      .maxLines(1)
+      .fontWeight(FontWeight.Bolder)
+      .layoutWeight(1)
+      .blendMode(BlendMode.DST_ATOP, BlendApplyType.OFFSCREEN)
+      .focusable(true)
+      .textAlign(TextAlign.Start)
   }
-
-  build() {
-    Stack() {
-      Text(this.Text)
-        .fontSize(this.FontSize)
-        .maxLines(this.MaxLines)
-        .fontWeight(this.FontWeight)
-        .layoutWeight(1)
-        .blendMode(BlendMode.DST_ATOP, BlendApplyType.OFFSCREEN)
-        .focusable(true)
-        .textAlign(this.TextAlign)
-    }
-    .opacity(this.Opacity)
-    .blendMode(BlendMode.SRC_OVER, BlendApplyType.OFFSCREEN)
-    .backgroundEffect(this.effect)
-  }
+  .blendMode(BlendMode.SRC_OVER, BlendApplyType.OFFSCREEN)
+  .backgroundEffect(effect.value)
 }

@@ -1,7 +1,7 @@
-import { SettingsMenuItem } from '../../component/SettingComponent/SettingsMenuItem'
-import { SettingsSegmentButtonItem } from '../../component/SettingComponent/SettingsSegmentButtonItem'
-import { SettingsSliderItem } from '../../component/SettingComponent/SettingsSliderItem'
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsMenuItemBuilder } from '../../component/SettingComponent/SettingsMenuItem'
+import { SettingsSegmentButtonItemBuilder } from '../../component/SettingComponent/SettingsSegmentButtonItem'
+import { SettingsSliderItemBuilder } from '../../component/SettingComponent/SettingsSliderItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 
 import ToolsUtil from '../../utils/ToolsUtil'
 import Preferences from '../../database/Preferences'
@@ -20,6 +20,9 @@ import { Available, SuppressWarnings, SuppressWarningsType } from '@kit.BasicSer
 
 @ComponentV2
 export struct PlayerSettingPage {
+  @Local skipIntroDraft: number | undefined = undefined
+  @Local skipOutroDraft: number | undefined = undefined
+  @Local defaultBrightnessDraft: number | undefined = undefined
   private fastForwardSecond: FastForwardSecondInterface[] = [
     { label: ToolsUtil.getStringResource($r('app.string.seconds_n').id, 5), value: '5' },
     { label: ToolsUtil.getStringResource($r('app.string.seconds_n').id, 10), value: '10' },
@@ -36,7 +39,7 @@ export struct PlayerSettingPage {
     HdsNavDestination() {
       List({ scroller: this.listScroller }) {
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.play'),
             message: ToolsUtil.getStringResource($r('app.string.background_playback').id),
             enable: Setting.allowBackgroundPlay,
@@ -49,7 +52,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.headphones'),
             message: ToolsUtil.getStringResource($r('app.string.auto_listen_video').id),
             enable: Setting.autoListenVideo,
@@ -61,7 +64,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.play_gobackward'),
             message: ToolsUtil.getStringResource($r('app.string.play_with_others').id),
             tag: 'VIP',
@@ -76,7 +79,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.rectangle_portrait_filled_on_rectangle_portrait'),
             message: ToolsUtil.getStringResource($r('app.string.auto_pip_on_background').id),
             enable: Setting.autoActivePip,
@@ -88,7 +91,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.play_circle'),
             message: ToolsUtil.getStringResource($r('app.string.resume_on_foreground').id),
             enable: Setting.autoResumeOnReturn,
@@ -100,7 +103,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.arrow_left'),
             message: ToolsUtil.getStringResource($r('app.string.hide_status_bar_on_back').id),
             enable: !Setting.allowPlayBackExist,
@@ -113,7 +116,7 @@ export struct PlayerSettingPage {
 
         ListItem() {
 
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.music_note_phone'),
             message: ToolsUtil.getStringResource($r('app.string.short_video_mode').id),
             enable: Setting.shortVideoMode,
@@ -126,7 +129,7 @@ export struct PlayerSettingPage {
 
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.screen_rotation'),
             message: ToolsUtil.getStringResource($r('app.string.smart_landscape').id),
             enable: Setting.smartRotation,
@@ -138,7 +141,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.resolution_video'),
             message: ToolsUtil.getStringResource($r('app.string.show_progress_preview').id),
             enable: Setting.showFrameImgStatus,
@@ -151,7 +154,7 @@ export struct PlayerSettingPage {
 
         ListItem() {
           Column({ space: 4 }) {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.resolution_video'),
               message: ToolsUtil.getStringResource($r('app.string.danmaku_heatmap').id),
               enable: Setting.danmakuHeatmapEnabled,
@@ -169,7 +172,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
 
             symbol: $r('sys.symbol.pin'),
             message: ToolsUtil.getStringResource($r('app.string.remember_playback_position').id),
@@ -183,7 +186,7 @@ export struct PlayerSettingPage {
 
         ListItem() {
           Column() {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.hand_draw'),
               message: ToolsUtil.getStringResource($r('app.string.enable_double_tap_seek').id),
               enable: Setting.allowDoubleFastForward,
@@ -197,7 +200,7 @@ export struct PlayerSettingPage {
 
         if (Setting.allowDoubleFastForward) {
           ListItem() {
-            SettingsMenuItem({
+            SettingsMenuItemBuilder({
               symbol: $r('sys.symbol.hand_point_up_tap'),
               message: ToolsUtil.getStringResource($r('app.string.seek_duration').id),
               list: this.fastForwardSecond.map(opt => opt.label),
@@ -211,7 +214,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsMenuItem({
+          SettingsMenuItemBuilder({
             symbol: $r('sys.symbol.fast_forward'),
             message: ToolsUtil.getStringResource($r('app.string.long_press_speed').id),
             list: VideoInfoUtil.getVideoSpeedTextList(),
@@ -224,7 +227,7 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: $r('sys.symbol.hand_draw'),
             message: ToolsUtil.getStringResource($r('app.string.horizontal_seek_sensitivity').id),
             tips: [$r('app.string.sensitivity_normal'), $r('app.string.sensitivity_medium'),
@@ -238,47 +241,57 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.forward_end_fill'),
             message: ToolsUtil.getStringResource($r('app.string.skip_intro').id),
-            selected: Number(Setting.skipIntroTime),
+            selected: this.skipIntroDraft ?? Number(Setting.skipIntroTime),
             textSliderMode: true,
+            onChange: (value: number) => {
+              this.skipIntroDraft = value
+            },
             onChangeComplete: (value: number) => {
               Setting.skipIntroTime = value.toString()
+              this.skipIntroDraft = undefined
               Preferences.saveSkipIntroTime(PathUtils.appContext!, Setting.skipIntroTime)
             }
           })
         }
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.backward_end_fill'),
             message: ToolsUtil.getStringResource($r('app.string.skip_outro').id),
-            selected: Number(Setting.skipOutroTime),
+            selected: this.skipOutroDraft ?? Number(Setting.skipOutroTime),
             textSliderMode: true,
+            onChange: (value: number) => {
+              this.skipOutroDraft = value
+            },
             onChangeComplete: (value: number) => {
               Setting.skipOutroTime = value.toString()
+              this.skipOutroDraft = undefined
               Preferences.saveSkipOutroTime(PathUtils.appContext!, Setting.skipOutroTime)
             }
           })
         }
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.sun_max'),
             message: ToolsUtil.getStringResource($r('app.string.default_brightness').id),
-            selected: Setting.defaultBrightness,
+            selected: this.defaultBrightnessDraft ?? Setting.defaultBrightness,
             min: 0,
             max: 100,
             zeroText: ToolsUtil.getStringResource($r('app.string.display_mode_auto').id),
             valueSuffix: '%',
             onChange: (value: number) => {
+              this.defaultBrightnessDraft = value
               if (value > 0) {
                 VideoOperateUtil.setBrightness(value / 100)
               }
             },
             onChangeComplete: (value: number) => {
               Setting.defaultBrightness = value
+              this.defaultBrightnessDraft = undefined
               Preferences.saveDefaultBrightness(PathUtils.appContext!, value)
               VideoOperateUtil.setBrightness(-1)
             }

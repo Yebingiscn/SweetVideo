@@ -13,7 +13,6 @@ import { VideoDetailSheetBuilder } from '../../component/Dialog/VideoDetailDialo
 import { MenuFancyModifier } from '../../common/AttributeModifierConfig'
 import { RenameDialog } from '../../component/Dialog/RenameDialog'
 import { FileFolder } from '../../interfaces/FileFolderInterface'
-import { SideBarController } from '../SideBarComponent/SideBar'
 import { VideoMetaDataOperator } from '../../database/VideoMetaData'
 import Preferences from '../../database/Preferences'
 import VideoUtils from '../../utils/VideoUtil'
@@ -35,7 +34,7 @@ import WantProcess from '../../utils/WantProcessUtil'
 import ShareUtil from '../../utils/ShareUtil'
 import { FileFolderMenu } from '../FileFolderComponent/FileFolderMenu'
 import { ScrollBarBuilder } from './ScrollBarBuilder'
-import { VIDEO_ALPHABET_INDEXER_WIDTH, VideoAlphabetIndexerBuilder } from './VideoAlphabetIndexerBuilder'
+import { getVideoListPaddingForIndexer, VideoAlphabetIndexerBuilder } from './VideoAlphabetIndexerBuilder'
 import VideoCardItem from './VideoCardItemComponent'
 import { VideoItemPreviewBuilder } from './VideoItemPreviewBuilder'
 import VideoListItem from './VideoListItemComponent'
@@ -44,7 +43,6 @@ import { DirectoryView } from './DirectoryView'
 import { LibraryItemFocus, LibraryKeyboard, ShortcutAction } from '../../utils/KeyboardShortcuts'
 import { VideoListController } from '../../controller/VideoListController'
 import MediaLibraryService from '../../utils/MediaLibraryService'
-import HomeSidebarLayout from '../../utils/HomeSidebarLayout'
 import { MaterialCapability } from '../../common/MaterialCapability'
 import { uiMaterial } from '@kit.ArkUI'
 
@@ -57,7 +55,6 @@ export struct VideoList {
   @Param currentSortAsc: boolean = true
   @Param pinyinSort: boolean = true
   @Param searchBarHidden: boolean = false
-  @Param contentWidth: number = 0
   @Param holdingHand: motion.HoldingHandStatus | null = null
   @Param videoListController: VideoListController = new VideoListController()
   editMetadataDialogController: CustomDialogController = new CustomDialogController({
@@ -115,7 +112,6 @@ export struct VideoList {
     onDidDisappear: () => this.libraryKeyboard.reset()
   })
   @Consumer() file_folder_list: FileFolder[] = []
-  @Consumer() sideBarController: SideBarController = new SideBarController()
   searchController: SearchController = new SearchController()
   @Consumer('pathStack') pathStack: NavPathStack = new NavPathStack()
   @Param delMultipleList: VideoMetadata[] = []
@@ -179,31 +175,12 @@ export struct VideoList {
     return HiCar.enabled ? 80 : SafeHeight.topSafeHeight + (this.searchBarHidden ? 0 : 100)
   }
 
-  private get indexerInSidebarGap(): boolean {
-    return !HiCar.enabled && this.sideBarController.mode === SideBarContainerType.Embed &&
-      this.sideBarController.isShow
+  private get showAlphabetIndexer(): boolean {
+    return this.currentSortField === SortField.NAME && this.pinyinSort && this.activeAlphabet.length > 0
   }
 
   private get indexerOnLeft(): boolean {
-    return this.indexerInSidebarGap || IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)
-  }
-
-  private get scrollOverlayAlignment(): Alignment {
-    // 由外层负责靠边定位，保持字母条内部默认垂直居中。
-    const onLeft = this.currentSortField === SortField.NAME && this.pinyinSort ?
-      this.indexerOnLeft : IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)
-    return onLeft ? Alignment.TopStart : Alignment.TopEnd
-  }
-
-  private get indexerOffsetX(): number {
-    if (!this.indexerInSidebarGap) {
-      return 0
-    }
-    const scale = HomeSidebarLayout.contentScaleWhenOpen
-    const scaleInset = this.contentWidth * (1 - scale) / 2
-    // 两侧内容各留 16vp；把缩放后的间隙中点换算回本地坐标，再减去索引条半宽。
-    // 再向视频侧内移 8vp，避免选中背景被侧栏边界遮住。
-    return (16 * scale - 16 - scaleInset) / (2 * scale) - VIDEO_ALPHABET_INDEXER_WIDTH / 2 + 8 / scale
+    return IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)
   }
 
   @Event onSearchValueChange: (v: string) => void = () => {
@@ -297,6 +274,7 @@ export struct VideoList {
       DirectoryView({
         videoListController: this.videoListController,
         searchValue: this.searchValue,
+        indexerOnLeft: this.indexerOnLeft,
         directoryVideos: this.directoryVideos,
         directoryLayout: this.directoryLayout,
         directoryCoverLayout: this.directoryCoverLayout,
@@ -332,189 +310,189 @@ export struct VideoList {
         })
     } else {
       Stack({
-        alignContent: this.scrollOverlayAlignment
+        alignContent: this.indexerOnLeft ? Alignment.TopStart : Alignment.TopEnd
       }) {
-        if (this.displayMode === ListDisplayMode.LIST_DISPLAY) {
-          List({ scroller: this.videoListController.listScroller }) {
-            Repeat<VideoMetadata>(this.videoListController.videoDataSource.data)
-              .each((repeatItem: RepeatItem<VideoMetadata>) => {
-                ListItem() {
-                  VideoListItem({
-                    item: repeatItem.item,
-                    delMultipleList: this._delMultipleList,
-                    coverRefreshDate: this.coverRefreshDate,
-                    coverRefreshToken: this.coverRefreshToken,
-                    coverTransition: true
-                  })
-                }
-                .borderRadius(12)
-                .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
-                  (Setting.backgroundImageSrc.length > 0 ? $r('app.color.start_window_background_blur') :
-                    $r('app.color.start_window_background')))
-                .onAreaChange((_oldValue: Area, newValue: Area) => {
-                  KnockShareUtil.updateVideoRegion(repeatItem.item, newValue)
-                })
-                .onVisibleAreaChange([0], (visible: boolean) => {
-                  KnockShareUtil.setVideoRegionVisible(repeatItem.item.date, visible)
-                })
-
-                .margin({ bottom: 20 })
-                .clickEffect(this.videoClickEffect(repeatItem.item))
-                .attributeModifier(new LibraryItemFocus(this.libraryKeyboard, 'video', repeatItem.item.date, () => {
-                  this.handleVideoItemTap(repeatItem.item).catch(() => {
-                  })
-                }))
-                .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.Sharp }))
-                .width(this.videoListController.listLine === 1 ? '100%' : '95%')
-                .height('auto')
-                .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
-                  this.videoMenuOptions(repeatItem.item, ResponseType.LongPress))
-                .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
-                  this.videoMenuOptions(repeatItem.item, ResponseType.RightClick))
-                .gesture(
-                  TapGesture({ count: 1, fingers: 1 })
-                    .onAction(async () => {
-                      await this.handleVideoItemTap(repeatItem.item)
+        Row() {
+          if (this.displayMode === ListDisplayMode.LIST_DISPLAY) {
+            List({ scroller: this.videoListController.listScroller }) {
+              Repeat<VideoMetadata>(this.videoListController.videoDataSource.data)
+                .each((repeatItem: RepeatItem<VideoMetadata>) => {
+                  ListItem() {
+                    VideoListItem({
+                      item: repeatItem.item,
+                      delMultipleList: this._delMultipleList,
+                      coverRefreshDate: this.coverRefreshDate,
+                      coverRefreshToken: this.coverRefreshToken,
+                      coverTransition: true
                     })
-                )
-              })
-              .key((item: VideoMetadata, _index: number) => item.date.toString() + item.last_play + item.title +
-                item.size.toString() +
-                this.videoListController.folder.name + item.time)
-              .virtualScroll()
-          }
-          .clip(false)
-          .padding({ left: 16, right: 16 })
-          .contentStartOffset(
-            (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100))
-          .contentEndOffset(SafeHeight.bottomSafeHeight)
-          .lanes(this.videoListController.listLine)
-          .animation({ duration: 300, curve: Curve.Smooth })
-          .scrollBar(BarState.Off)
-          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }) // 滚动边缘效果
-          .chainAnimation(true)
-          .width('100%')
-          .height('100%')
-          .fadingEdge(true)
-          .onAppear(() => {
-            this.videoListController.listScroller.scrollEdge(Edge.Top)
-          })
-          .onScrollIndex((start: number) => {
-            if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-              this.updateIndexerOnScroll(start)
-            }
-          })
-          .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
-            this.syncSearchBarVisible(scrollOffset, scrollState,
-              this.videoListController.listScroller.currentOffset()?.yOffset,
-              (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100))
-          })
-          .onReachStart(() => {
-            this.onScrollDirectionChange(false)
-          })
-        } else {
-          WaterFlow({
-            scroller: this.videoListController.waterFlowScroller,
-            layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW
-          }) {
-            Repeat<VideoMetadata>(this.videoListController.videoDataSource.data)
-              .each((repeatItem: RepeatItem<VideoMetadata>) => {
-                FlowItem() {
-                  VideoCardItem({
-                    item: repeatItem.item,
-                    delMultipleList: this._delMultipleList,
-                    coverRefreshDate: this.coverRefreshDate,
-                    coverRefreshToken: this.coverRefreshToken,
-                    coverTransition: true
-                  })
-                }
-                .backgroundColor(
-                  Setting.listItemBackgroundBlur ? undefined :
+                  }
+                  .borderRadius(12)
+                  .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
                     (Setting.backgroundImageSrc.length > 0 ? $r('app.color.start_window_background_blur') :
                       $r('app.color.start_window_background')))
-
-                .borderRadius(12)
-                .width('100%')
-                .onAreaChange((_oldValue: Area, newValue: Area) => {
-                  KnockShareUtil.updateVideoRegion(repeatItem.item, newValue)
-                })
-                .onVisibleAreaChange([0], (visible: boolean) => {
-                  KnockShareUtil.setVideoRegionVisible(repeatItem.item.date, visible)
-                })
-                .clickEffect(this.videoClickEffect(repeatItem.item))
-                .attributeModifier(new LibraryItemFocus(this.libraryKeyboard, 'video', repeatItem.item.date, () => {
-                  this.handleVideoItemTap(repeatItem.item).catch(() => {
+                  .onAreaChange((_oldValue: Area, newValue: Area) => {
+                    KnockShareUtil.updateVideoRegion(repeatItem.item, newValue)
                   })
-                }))
-                .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
-                  this.videoMenuOptions(repeatItem.item, ResponseType.LongPress))
-                .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
-                  this.videoMenuOptions(repeatItem.item, ResponseType.RightClick))
-                .gesture(
-                  TapGesture({ count: 1, fingers: 1 })
-                    .onAction(async () => {
-                      await this.handleVideoItemTap(repeatItem.item)
-                    })
-                )
-              })
-              .key((item: VideoMetadata, _index: number) => item.date + item.last_play + item.title +
-                item.size.toString() +
-                this.videoListController.folder.name + item.time)
-              .virtualScroll()
-          }
-          .columnsTemplate('1fr '.repeat(this.videoListController.listLine).trim())
-          .columnsGap(16)
-          .rowsGap(16)
-          .padding({ left: 16, right: 16 })
-          // 原生 WaterFlow 自带顶部留白（API 22+），不再嵌套第二层滚动容器。
-          .contentStartOffset(HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100)
-          .contentEndOffset(SafeHeight.bottomSafeHeight)
-          .onScrollIndex((first: number) => {
-            if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-              this.updateIndexerOnScroll(first)
-            }
-          })
-          .clip(false)
-          .fadingEdge(true)
-          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
-          .scrollBar(BarState.Off)
-          .width('100%')
-          .height('100%')
-          .onAppear(() => {
-            this.videoListController.waterFlowScroller.scrollEdge(Edge.Top)
-          })
-          .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
-            this.syncSearchBarVisible(scrollOffset, scrollState,
-              this.videoListController.waterFlowScroller.currentOffset()?.yOffset,
-              HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100)
-          })
-          .onReachStart(() => {
-            this.onScrollDirectionChange(false)
-          })
-        }
+                  .onVisibleAreaChange([0], (visible: boolean) => {
+                    KnockShareUtil.setVideoRegionVisible(repeatItem.item.date, visible)
+                  })
 
-        if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-          if (this.activeAlphabet.length > 0) {
+                  .margin({ bottom: 20 })
+                  .clickEffect(this.videoClickEffect(repeatItem.item))
+                  .attributeModifier(new LibraryItemFocus(this.libraryKeyboard, 'video', repeatItem.item.date, () => {
+                    this.handleVideoItemTap(repeatItem.item).catch(() => {
+                    })
+                  }))
+                  .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.Sharp }))
+                  .width(this.videoListController.listLine === 1 ? '100%' : '95%')
+                  .height('auto')
+                  .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
+                    this.videoMenuOptions(repeatItem.item, ResponseType.LongPress))
+                  .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
+                    this.videoMenuOptions(repeatItem.item, ResponseType.RightClick))
+                  .gesture(
+                    TapGesture({ count: 1, fingers: 1 })
+                      .onAction(async () => {
+                        await this.handleVideoItemTap(repeatItem.item)
+                      })
+                  )
+                })
+                .key((item: VideoMetadata, _index: number) => item.date.toString() + item.last_play + item.title +
+                  item.size.toString() +
+                  this.videoListController.folder.name + item.time)
+                .virtualScroll()
+            }
+            .clip(false)
+            .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
+            .contentStartOffset(
+              (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100))
+            .contentEndOffset(SafeHeight.bottomSafeHeight)
+            .lanes(this.videoListController.listLine)
+            .animation({ duration: 300, curve: Curve.Smooth })
+            .scrollBar(BarState.Off)
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }) // 滚动边缘效果
+            .chainAnimation(true)
+            .width('100%')
+            .height('100%')
+            .layoutWeight(1)
+            .fadingEdge(true)
+            .onAppear(() => {
+              this.videoListController.listScroller.scrollEdge(Edge.Top)
+            })
+            .onScrollIndex((start: number) => {
+              if (this.currentSortField === SortField.NAME && this.pinyinSort) {
+                this.updateIndexerOnScroll(start)
+              }
+            })
+            .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
+              this.syncSearchBarVisible(scrollOffset, scrollState,
+                this.videoListController.listScroller.currentOffset()?.yOffset,
+                (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100))
+            })
+            .onReachStart(() => {
+              this.onScrollDirectionChange(false)
+            })
+          } else {
+            WaterFlow({
+              scroller: this.videoListController.waterFlowScroller,
+              layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW
+            }) {
+              Repeat<VideoMetadata>(this.videoListController.videoDataSource.data)
+                .each((repeatItem: RepeatItem<VideoMetadata>) => {
+                  FlowItem() {
+                    VideoCardItem({
+                      item: repeatItem.item,
+                      delMultipleList: this._delMultipleList,
+                      coverRefreshDate: this.coverRefreshDate,
+                      coverRefreshToken: this.coverRefreshToken,
+                      coverTransition: true
+                    })
+                  }
+                  .backgroundColor(
+                    Setting.listItemBackgroundBlur ? undefined :
+                      (Setting.backgroundImageSrc.length > 0 ? $r('app.color.start_window_background_blur') :
+                        $r('app.color.start_window_background')))
+
+                  .borderRadius(12)
+                  .width('100%')
+                  .onAreaChange((_oldValue: Area, newValue: Area) => {
+                    KnockShareUtil.updateVideoRegion(repeatItem.item, newValue)
+                  })
+                  .onVisibleAreaChange([0], (visible: boolean) => {
+                    KnockShareUtil.setVideoRegionVisible(repeatItem.item.date, visible)
+                  })
+                  .clickEffect(this.videoClickEffect(repeatItem.item))
+                  .attributeModifier(new LibraryItemFocus(this.libraryKeyboard, 'video', repeatItem.item.date, () => {
+                    this.handleVideoItemTap(repeatItem.item).catch(() => {
+                    })
+                  }))
+                  .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
+                    this.videoMenuOptions(repeatItem.item, ResponseType.LongPress))
+                  .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
+                    this.videoMenuOptions(repeatItem.item, ResponseType.RightClick))
+                  .gesture(
+                    TapGesture({ count: 1, fingers: 1 })
+                      .onAction(async () => {
+                        await this.handleVideoItemTap(repeatItem.item)
+                      })
+                  )
+                })
+                .key((item: VideoMetadata, _index: number) => item.date + item.last_play + item.title +
+                  item.size.toString() +
+                  this.videoListController.folder.name + item.time)
+                .virtualScroll()
+            }
+            .columnsTemplate('1fr '.repeat(this.videoListController.listLine).trim())
+            .columnsGap(16)
+            .rowsGap(16)
+            .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
+            // 原生 WaterFlow 自带顶部留白（API 22+），不再嵌套第二层滚动容器。
+            .contentStartOffset(HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100)
+            .contentEndOffset(SafeHeight.bottomSafeHeight)
+            .onScrollIndex((first: number) => {
+              if (this.currentSortField === SortField.NAME && this.pinyinSort) {
+                this.updateIndexerOnScroll(first)
+              }
+            })
+            .clip(false)
+            .fadingEdge(true)
+            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+            .scrollBar(BarState.Off)
+            .layoutWeight(1)
+            .height('100%')
+            .onAppear(() => {
+              this.videoListController.waterFlowScroller.scrollEdge(Edge.Top)
+            })
+            .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
+              this.syncSearchBarVisible(scrollOffset, scrollState,
+                this.videoListController.waterFlowScroller.currentOffset()?.yOffset,
+                HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100)
+            })
+            .onReachStart(() => {
+              this.onScrollDirectionChange(false)
+            })
+          }
+
+          if (this.showAlphabetIndexer) {
             VideoAlphabetIndexerBuilder({
               letters: this.activeAlphabet,
               selected: this.indexerSelected,
               alignLeft: this.indexerOnLeft,
               topInset: this.alphabetIndexerTop,
-              offsetX: this.indexerOffsetX,
-              edgeMargin: this.indexerInSidebarGap ? 0 : undefined,
               onSelect: (index: number) => {
                 this.scrollToLetter(this.activeAlphabet[index])
               }
             })
           }
-        } else if (this.displayMode === ListDisplayMode.LIST_DISPLAY) {
+        }
+        .width('100%')
+        .height('100%')
+        .alignItems(VerticalAlign.Top)
+        .reverse(this.indexerOnLeft)
+
+        if (this.currentSortField !== SortField.NAME || !this.pinyinSort) {
           ScrollBarBuilder({
-            videoListController: this.videoListController.listScroller,
-            fileFolderLength: this.file_folder_list.length
-          })
-        } else {
-          ScrollBarBuilder({
-            videoListController: this.videoListController.waterFlowScroller,
+            videoListController: this.videoListController.getActiveScroller(),
             fileFolderLength: this.file_folder_list.length
           })
         }

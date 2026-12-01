@@ -76,6 +76,7 @@ export interface PlayerControllerInterface extends FramePreviewTarget, PlaybackP
   showControl: boolean
 
   isLock: boolean
+  rotationLocked: boolean
   longPress: boolean
   speedLocked: boolean
   isZoomed: boolean

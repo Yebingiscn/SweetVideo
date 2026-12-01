@@ -30,6 +30,7 @@ class PlaybackSessionSnapshot {
   showControl: boolean = false
 
   isLock: boolean = false
+  rotationLocked: boolean = false
   volume: number = 0
   volumeActually: number = 0
   screenBrightness: number = 0
@@ -56,6 +57,7 @@ class PlaybackSessionSnapshot {
     snapshot.showControl = player.showControl
 
     snapshot.isLock = player.isLock
+    snapshot.rotationLocked = player.rotationLocked
     snapshot.volume = player.volume
     snapshot.volumeActually = player.volumeActually
     snapshot.screenBrightness = player.screenBrightness
@@ -84,6 +86,7 @@ class PlaybackSessionSnapshot {
     player.showControl = this.showControl
 
     player.isLock = this.isLock
+    player.rotationLocked = this.rotationLocked
     player.volume = this.volume
     player.volumeActually = this.volumeActually
     player.screenBrightness = this.screenBrightness

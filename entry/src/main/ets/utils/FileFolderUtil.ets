@@ -427,6 +427,57 @@ export default class FileFolderUtil {
     return exists
   }
 
+  static findExistingImportTargets(context: Context, uris: string[]): Map<string, FileFolder> {
+    const targets = new Map<string, FileFolder>()
+    const directoryByUri = new Map<string, string>()
+    const directories = new Set<string>()
+    for (const uri of uris) {
+      const directory = FileFolderUtil.sourceDirectoryKey(uri)
+      if (directory) {
+        directoryByUri.set(uri, directory)
+        directories.add(directory)
+      }
+    }
+    if (directories.size === 0) return targets
+
+    // null 表示同一源目录已有多个归属，本批按选中的导入根处理。
+    const existing = new Map<string, FileFolder | null>()
+    for (const folder of Preferences.getFileFolder(context, true)) {
+      for (const video of folder.video_list) {
+        const directory = FileFolderUtil.sourceDirectoryKey(video.uri)
+        if (!directory || !directories.has(directory)) continue
+        const found = existing.get(directory)
+        if (found === undefined) {
+          existing.set(directory, folder)
+        } else if (found && found.date !== folder.date) {
+          existing.set(directory, null)
+        }
+      }
+    }
+    directoryByUri.forEach((directory: string, uri: string) => {
+      const target = existing.get(directory)
+      if (target) targets.set(uri, target)
+    })
+    return targets
+  }
+
+  private static sourceDirectoryKey(uri: string): string | undefined {
+    if (!uri || uri.endsWith('/')) return undefined
+    const parent = uri.slice(0, uri.lastIndexOf('/') + 1)
+    if (uri.startsWith('/')) return parent
+    if (!uri.startsWith('file://') || uri.includes('?') || uri.includes('#')) return undefined
+    const pathStart = parent.indexOf('/', 'file://'.length)
+    if (pathStart < 0) return undefined
+    const path = parent.slice(pathStart)
+    // 保留 URI 的来源，只把父路径中的等价编码统一。
+    if (/%(?:2f|00)/i.test(path)) return undefined
+    try {
+      return parent.slice(0, pathStart) + decodeURIComponent(path)
+    } catch (_error) {
+      return undefined
+    }
+  }
+
   static extractRootFolderNameFromUri(uri: string, fileName: string): string | undefined {
     const parts = FileFolderUtil.extractFolderPathFromUri(uri, fileName)
     return parts ? parts[0] : undefined

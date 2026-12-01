@@ -8,9 +8,9 @@ import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { PathUtils } from '../../utils/PathUtils'
 import VideoInfoUtil from '../../utils/VideoInfoUtil'
 import { VideoInfoBuilder } from '../VideoItemComponent/VideoInfoBuilder'
-import { RepeatModeButtonComponent } from './RepeatModeButtonComponent'
+import { RepeatModeButtonBuilder } from './RepeatModeButtonComponent'
 import { HiCar } from '../../utils/HiCarUtil'
-import { uiMaterial } from '@kit.ArkUI'
+import { uiMaterial, UIUtils } from '@kit.ArkUI'
 import { MaterialCapability } from '../../common/MaterialCapability'
 
 @ComponentV2
@@ -70,14 +70,10 @@ export struct PlayerSideBarComponent {
 
   build() {
     Column() {
-      RepeatModeButtonComponent({
-        repeatMode: this.player.repeatMode,
-        playing: this.player.playing,
-        playTime: this.player.playTime,
-        onRepeatModeChange: (repeatMode) => {
+      RepeatModeButtonBuilder(UIUtils.makeBinding(() => this.player.repeatMode), false,
+        () => this.player.playing, () => this.player.playTime, (repeatMode) => {
           this.player.repeatMode = repeatMode
-        }
-      })
+        })
 
       List({ scroller: this.listScroller, space: 6 }) {
         Repeat<VideoMetadata>(this.playerSideBarSource.data)

@@ -1,4 +1,4 @@
-import { SearchComponent } from '../component/VideoItemComponent/SearchComponent'
+import { SearchFieldBuilder } from '../component/VideoItemComponent/SearchComponent'
 import VideoListItem from '../component/VideoItemComponent/VideoListItemComponent'
 import Preferences from '../database/Preferences'
 import { SearchVideoEntry } from '../utils/GlobalSearchModel'
@@ -11,7 +11,7 @@ import SelectFileUtil from '../utils/SelectFileUtil'
 import ToolsUtil from '../utils/ToolsUtil'
 import { SafeHeight, Setting } from '../utils/ObservedUtil'
 import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit.UIDesignKit'
-import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
+import { LengthMetrics, uiMaterial, UIUtils } from '@kit.ArkUI'
 import { SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
 import { motion } from '@kit.MultimodalAwarenessKit'
 import IntellectualGripPostureUtil from '../utils/IntellectualGripPostureUtil'
@@ -237,15 +237,14 @@ export struct GlobalSearch {
   @Builder
   SearchBarBuilder() {
     Row({ space: 10 }) {
-      SearchComponent({
+      SearchFieldBuilder({
         focusId: 'global-search',
         controller: this.controller,
-        searchValue: this.query,
-        placeholder: this.byPicture ? $r('app.string.describe_cover_example') : $r('app.string.search_all_media'),
-        onSearchValueChange: (value: string) => {
+        searchValue: UIUtils.makeBinding<string>(() => this.query, (value: string) => {
           this.query = value
           this.scheduleResults()
-        },
+        }),
+        placeholder: this.byPicture ? $r('app.string.describe_cover_example') : $r('app.string.search_all_media'),
         onSubmit: () => {
           void this.submit()
         },

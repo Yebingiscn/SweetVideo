@@ -1,6 +1,6 @@
 import { loginComponentManager, LoginWithHuaweiIDButton } from '@kit.AccountKit';
 import { hdsEffect } from '@kit.UIDesignKit';
-import { HdsGL } from '../../common/AttributeModifierConfig';
+import { ButtonFancyModifier, HdsGL } from '../../common/AttributeModifierConfig';
 import { PathUtils } from '../../utils/PathUtils';
 import Preferences from '../../database/Preferences';
 import AccountUtil from '../../utils/AccountUtil';
@@ -9,7 +9,6 @@ import { DANGER_COLOR } from '../../common/Constants';
 import { XAnimation } from '../../utils/AnimationUtil';
 import { SafeHeight } from '../../utils/ObservedUtil';
 import { FunctionalButton, functionalButtonComponentManager } from '@kit.ScenarioFusionKit';
-import { curves } from '@kit.ArkUI';
 import { SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit';
 import { salmonLogger } from 'salmonlogger';
 import ToolsUtil from '../../utils/ToolsUtil';
@@ -36,11 +35,6 @@ export let userData: UserInfoData = new UserInfoData()
 @ComponentV2
 struct userLoginComponent {
   userData: UserInfoData = userData
-  @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] }) @Local button_gradient_state: hdsEffect.PressShadowType =
-    hdsEffect.PressShadowType.NONE
-  @SuppressWarnings(
-    { rules: [SuppressWarningsType.SYSCAP] }) @Local button_Light_state: hdsEffect.PointLightSourceType =
-    HdsGL.sourceTypes[0]
   @Consumer('pathStack') pathStack: NavPathStack = new NavPathStack()
   controller: loginComponentManager.LoginWithHuaweiIDButtonController =
     new loginComponentManager.LoginWithHuaweiIDButtonController()
@@ -110,22 +104,6 @@ struct userLoginComponent {
         .transition(XAnimation.getAnimation('bottom'))
         .backgroundColor(Color.Transparent)
         .borderRadius('100%')
-        .visualEffect(new hdsEffect.HdsEffectBuilder()
-          .pressShadow(this.button_gradient_state)
-          .pointLight({ sourceType: this.button_Light_state, illuminatedType: HdsGL.illuminatedType[1] })
-          .buildEffect()
-        )
-        .onTouch((event: TouchEvent) => {
-          this.getUIContext().animateTo({ duration: 300, curve: curves.responsiveSpringMotion(0.4, 0.75) }, () => {
-            if (event.type === TouchType.Down) {
-              this.button_gradient_state = hdsEffect.PressShadowType.NONE
-              this.button_Light_state = HdsGL.sourceTypes[2]
-            } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-              this.button_gradient_state = hdsEffect.PressShadowType.NONE
-              this.button_Light_state = HdsGL.sourceTypes[0]
-            }
-          })
-        })
 
         Column() {
           Text(this.userData.nickName)
@@ -150,6 +128,7 @@ struct userLoginComponent {
               })
           } else {
             Button($r('app.string.open_vip'))
+              .attributeModifier(new ButtonFancyModifier('', ''))
               .fontColor(Color.White)
               .fontSize(15)
               .backgroundColor($r('app.color.main_color'))
@@ -161,6 +140,7 @@ struct userLoginComponent {
               })
           }
           Button($r('app.string.logout'))
+            .attributeModifier(new ButtonFancyModifier('', ''))
             .fontColor(Color.White)
             .fontSize(15)
             .backgroundColor(DANGER_COLOR)
@@ -208,8 +188,6 @@ struct userLoginComponent {
           .justifyContent(FlexAlign.Center)
           .layoutWeight(1)
         }
-        .visualEffect(new hdsEffect.HdsEffectBuilder().pointLight({ illuminatedType: HdsGL.illuminatedType[1] })
-          .buildEffect())
         .backgroundImage($r('app.media.Background'))
         .borderRadius(20)
         .clip(true)

@@ -40,13 +40,19 @@ import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit
 import { motion } from '@kit.MultimodalAwarenessKit'
 import IntellectualGripPostureUtil from '../../utils/IntellectualGripPostureUtil'
 import { ScrollBarBuilder } from '../../component/VideoItemComponent/ScrollBarBuilder'
-import { VideoAlphabetIndexerBuilder } from '../../component/VideoItemComponent/VideoAlphabetIndexerBuilder'
+import {
+  getVideoListPaddingForIndexer,
+  VideoAlphabetIndexerBuilder
+} from '../../component/VideoItemComponent/VideoAlphabetIndexerBuilder'
 import VideoListItem from '../../component/VideoItemComponent/VideoListItemComponent'
 import { VideoListController } from '../../controller/VideoListController'
-import { SortMenuComponent } from '../../component/common/SortMenuComponent'
+import { VIDEO_SORT_MENU_ITEMS, SortMenuBuilder } from '../../component/common/SortMenuComponent'
 
-import { PrivacySpaceSettingComponent } from '../../component/PrivacySpaceComponent/PrivacySpaceSettingComponent'
-import { SearchComponent } from '../../component/VideoItemComponent/SearchComponent'
+import { PrivacySpaceSettingsBuilder } from '../../component/PrivacySpaceComponent/PrivacySpaceSettingComponent'
+import { PrivacyAuthMode } from '../../common/enum/PrivacyAuthMode'
+import BiometricAccessUtil from '../../utils/BiometricAccessUtil'
+import { userAuth } from '@kit.UserAuthenticationKit'
+import { SearchFieldBuilder } from '../../component/VideoItemComponent/SearchComponent'
 import { XAnimation } from '../../utils/AnimationUtil'
 import DlpAntiPeepUtil from '../../utils/DlpAntiPeepUtil'
 import { ConcurrencyManagerUtil, importAndProcessFiles, ProgressInfo } from '../../utils/FileProcessorUtil'
@@ -69,6 +75,11 @@ interface PrivacyFolderNavigationLabel {
 }
 
 const TAG = 'PrivacySpace'
+
+interface PrivacyAuthOption {
+  mode: PrivacyAuthMode
+  label: Resource
+}
 
 @ComponentV2
 export struct PrivacySpace { // 隐私空间页
@@ -153,6 +164,8 @@ export struct PrivacySpace { // 隐私空间页
   @Provider('videoListController') privacyVideoListController: VideoListController =
     new VideoListController()
   @Local isPresent: boolean = false
+  @Local privacyAuthOptions: PrivacyAuthOption[] = []
+  @Local privacyAuthSelected: number = 0
   importSelectDialog: CustomDialogController = new CustomDialogController({
     builder: ImportSelectDialog({
       onImportVideo: async () => {
@@ -342,29 +355,56 @@ export struct PrivacySpace { // 隐私空间页
     .padding({ top: 6, bottom: 8 }).width('100%')
   }
 
+  private openPrivacySettings(): void {
+    const options: PrivacyAuthOption[] = []
+    if (canIUse('SystemCapability.UserIAM.UserAuth.Core')) {
+      if (BiometricAccessUtil.checkAuthTypeSupported(userAuth.UserAuthType.FACE)) {
+        options.push({ mode: PrivacyAuthMode.FACE, label: $r('app.string.privacy_auth_mode_face') })
+      }
+      if (BiometricAccessUtil.checkAuthTypeSupported(userAuth.UserAuthType.FINGERPRINT)) {
+        options.push({ mode: PrivacyAuthMode.FINGERPRINT, label: $r('app.string.privacy_auth_mode_fingerprint') })
+      }
+    }
+    options.push({ mode: PrivacyAuthMode.PASSWORD, label: $r('app.string.privacy_auth_mode_password') })
+    const selected = options.findIndex(option => option.mode === Setting.privacyAuthMode)
+    this.privacyAuthOptions = options
+    this.privacyAuthSelected = selected >= 0 ? selected : options.length - 1
+    this.isPresent = true
+  }
+
+  private changePrivacyAuthMode(index: number): void {
+    const option = this.privacyAuthOptions[index]
+    if (option) {
+      this.privacyAuthSelected = index
+      Setting.privacyAuthMode = option.mode
+      Preferences.savePrivacyAuthMode(PathUtils.appContext!, option.mode)
+    }
+  }
+
   @Builder
   PrivacySpaceSettingBuilder() {
-    PrivacySpaceSettingComponent({
-      isPresent: this.isPresent,
-      passwd: this.passwd,
-      onEditPasswdDialogOpen: () => {
+    PrivacySpaceSettingsBuilder(
+      UIUtils.makeBinding<ResourceStr[]>(() => this.privacyAuthOptions.map(option => option.label)),
+      UIUtils.makeBinding<number>(() => this.privacyAuthSelected),
+      (index: number) => this.changePrivacyAuthMode(index),
+      () => {
+        this.isPresent = false
         this.editPasswdDialogController.open()
       },
-      onIsPresentChange: (isPresent: boolean) => {
-        this.isPresent = isPresent
-      }
-    })
+      () => {
+        this.isPresent = false
+        this.pathStack.pushPathByName(NavigationAddress.PRIVACY_ERROR_LIST, true)
+      })
   }
 
   @Builder
   SearchBuilder() {
     Row({ space: 10 }) {
-      SearchComponent({
+      SearchFieldBuilder({
         controller: this.searchController,
-        searchValue: this.searchValue,
-        onSearchValueChange: (v: string) => {
+        searchValue: UIUtils.makeBinding<string>(() => this.searchValue, (v: string) => {
           this.searchValue = v
-        },
+        }),
         onChange: () => {
           this.applySearch()
         },
@@ -383,7 +423,15 @@ export struct PrivacySpace { // 隐私空间页
         .attributeModifier(new ButtonFancyModifier(40, 40))
         .enabled(!this.batchWorking && !this.loading)
         .transition(XAnimation.getAnimation('right', 0, false))
-        .bindMenu(this.SortMenuBuilder, {
+        .bindMenu(SortMenuBuilder({
+          currentSortField: this.currentSortField,
+          currentSortAsc: this.currentSortAsc,
+          pinyinSort: this.pinyinSort,
+          pinyinSortField: SortField.NAME,
+          items: VIDEO_SORT_MENU_ITEMS,
+          onSort: (field: SortField, defaultAsc: boolean): void => this.handleSort(field, defaultAsc),
+          onPinyinSortChange: (value: boolean): void => this.handlePinyinSortChange(value)
+        }), {
           showInSubWindow: false, systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
             style: uiMaterial.ImmersiveStyle.THICK
           }) : undefined
@@ -410,39 +458,6 @@ export struct PrivacySpace { // 隐私空间页
     .justifyContent(FlexAlign.Start)
     .reverse(IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand))
     .animation({ duration: 300, curve: Curve.Ease })
-  }
-
-  @Builder
-  SortMenuBuilder() {
-    SortMenuComponent({
-      currentSortField: this.currentSortField,
-      currentSortAsc: this.currentSortAsc,
-      pinyinSort: this.pinyinSort,
-      pinyinSortField: SortField.NAME,
-      items: [
-        {
-          field: SortField.RECENT_PLAY,
-          textResource: $r('app.string.sort_by_recent_play'),
-          onAction: (): void => this.handleSort(SortField.RECENT_PLAY, false)
-        },
-        {
-          field: SortField.DATETIME,
-          textResource: $r('app.string.sort_by_datetime'),
-          onAction: (): void => this.handleSort(SortField.DATETIME, false)
-        },
-        {
-          field: SortField.TIME,
-          textResource: $r('app.string.sort_by_time'),
-          onAction: (): void => this.handleSort(SortField.TIME, false)
-        },
-        {
-          field: SortField.NAME,
-          textResource: $r('app.string.sort_by_name'),
-          onAction: (): void => this.handleSort(SortField.NAME, true)
-        }
-      ],
-      onPinyinSortChange: (value: boolean): void => this.handlePinyinSortChange(value)
-    })
   }
 
   @Builder
@@ -672,6 +687,14 @@ export struct PrivacySpace { // 隐私空间页
     await this.runBatchOperation('delete', [date])
   }
 
+  private get showAlphabetIndexer(): boolean {
+    return this.currentSortField === SortField.NAME && this.pinyinSort && this.activeAlphabet.length > 0
+  }
+
+  private get indexerOnLeft(): boolean {
+    return IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand)
+  }
+
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   build() {
     HdsNavDestination() {
@@ -721,199 +744,198 @@ export struct PrivacySpace { // 隐私空间页
           .animation({ duration: 150, curve: Curve.Ease })
         } else {
           Stack({
-            alignContent: IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand) ? Alignment.TopStart :
-              Alignment.TopEnd
+            alignContent: this.indexerOnLeft ? Alignment.TopStart : Alignment.TopEnd
           }) {
-            if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
-              List({ scroller: this.listScroller, space: 10 }) {
-                Repeat<VideoMetadata>(this.videoDataSource.data)
-                  .each((repeatItem: RepeatItem<VideoMetadata>) => {
-                    ListItem() {
-                      VideoListItem({
-                        item: repeatItem.item,
-                        delMultipleList: this.delMultipleList
-                      })
-                    }
-                    .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
-                      $r('app.color.start_window_background'))
-                    .borderRadius(12)
-                    .width('100%')
-                    .height('auto')
-                    .onClick(async () => {
-                      if (this.batchWorking) {
-                        return
+            Row() {
+              if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
+                List({ scroller: this.listScroller, space: 10 }) {
+                  Repeat<VideoMetadata>(this.videoDataSource.data)
+                    .each((repeatItem: RepeatItem<VideoMetadata>) => {
+                      ListItem() {
+                        VideoListItem({
+                          item: repeatItem.item,
+                          delMultipleList: this.delMultipleList
+                        })
                       }
-                      if (this.multipleChooseState === Visibility.Visible) {
-                        if (this.delMultipleList.some(v => v.date === repeatItem.item.date)) {
-                          this.delMultipleList = this.delMultipleList.filter(v => v.date !== repeatItem.item.date)
-                        } else {
-                          this.delMultipleList = [...this.delMultipleList, repeatItem.item]
+                      .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
+                        $r('app.color.start_window_background'))
+                      .borderRadius(12)
+                      .width('100%')
+                      .height('auto')
+                      .onClick(async () => {
+                        if (this.batchWorking) {
+                          return
                         }
-                      } else {
-                        await this.clickItem(repeatItem.item)
-                      }
-                    })
-                    .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
-                      {
-                        preview: VideoItemPreviewBuilder(repeatItem.item),
-                        previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                        layoutRegionMargin: {
-                          left: 16,
-                          right: 16,
-                          top: 16,
-                          bottom: 4
-                        },
-                        hapticFeedbackMode: HapticFeedbackMode.ENABLED,
-                        mask: true,
-                        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                          style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                        }) : undefined
-                      })
-                    .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
-                      {
-                        preview: VideoItemPreviewBuilder(repeatItem.item),
-                        previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                        layoutRegionMargin: {
-                          left: 16,
-                          right: 16,
-                          top: 16,
-                          bottom: 4
-                        },
-                        mask: true,
-                        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                          style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                        }) : undefined
-                      })
-                    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-                    .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.Sharp }))
-                    .swipeAction({
-                      end: this.itemEnd(repeatItem.item),
-                      edgeEffect: SwipeEdgeEffect.Spring
-                    })
-                  })
-                  .key((item: VideoMetadata, _index: number) => item.date + item.title + item.last_play +
-                    item.size.toString() + item.time)
-                  .virtualScroll()
-              }
-              .clip(false)
-              .lanes(this.list_line)
-              .layoutWeight(1)
-              .contentEndOffset(SafeHeight.bottomSafeHeight)
-              .padding({ left: 16, right: 16 })
-              .width('100%')
-              .height('100%')
-              .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
-              .chainAnimation(true)
-              .scrollBar(BarState.Off)
-              .onScrollIndex((start: number, _end: number, _center: number) => {
-                if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-                  this.updateIndexerOnScroll(start)
-                }
-              })
-            } else {
-              WaterFlow({ scroller: this.waterFlowScroller, layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW }) {
-                Repeat<VideoMetadata>(this.videoDataSource.data)
-                  .each((repeatItem: RepeatItem<VideoMetadata>) => {
-                    FlowItem() {
-                      VideoCardItem({
-                        item: repeatItem.item,
-                        delMultipleList: this.delMultipleList
-                      }).width('100%')
-                    }
-                    .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
-                      (Setting.backgroundImageSrc.length > 0 ?
-                        $r('app.color.start_window_background_blur') :
-                        $r('app.color.start_window_background')))
-                    .borderRadius(12)
-                    .width('100%')
-                    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-                    .onClick(async () => {
-                      if (this.batchWorking) {
-                        return
-                      }
-                      if (this.multipleChooseState === Visibility.Visible) {
-                        if (this.delMultipleList.some(v => v.date === repeatItem.item.date)) {
-                          this.delMultipleList = this.delMultipleList.filter(v => v.date !== repeatItem.item.date)
+                        if (this.multipleChooseState === Visibility.Visible) {
+                          if (this.delMultipleList.some(v => v.date === repeatItem.item.date)) {
+                            this.delMultipleList = this.delMultipleList.filter(v => v.date !== repeatItem.item.date)
+                          } else {
+                            this.delMultipleList = [...this.delMultipleList, repeatItem.item]
+                          }
                         } else {
-                          this.delMultipleList = [...this.delMultipleList, repeatItem.item]
+                          await this.clickItem(repeatItem.item)
                         }
-                      } else {
-                        await this.clickItem(repeatItem.item)
-                      }
+                      })
+                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
+                        {
+                          preview: VideoItemPreviewBuilder(repeatItem.item),
+                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
+                          layoutRegionMargin: {
+                            left: 16,
+                            right: 16,
+                            top: 16,
+                            bottom: 4
+                          },
+                          hapticFeedbackMode: HapticFeedbackMode.ENABLED,
+                          mask: true,
+                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
+                          }) : undefined
+                        })
+                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
+                        {
+                          preview: VideoItemPreviewBuilder(repeatItem.item),
+                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
+                          layoutRegionMargin: {
+                            left: 16,
+                            right: 16,
+                            top: 16,
+                            bottom: 4
+                          },
+                          mask: true,
+                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
+                          }) : undefined
+                        })
+                      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
+                      .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.Sharp }))
+                      .swipeAction({
+                        end: this.itemEnd(repeatItem.item),
+                        edgeEffect: SwipeEdgeEffect.Spring
+                      })
                     })
-                    .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
-                      {
-                        preview: VideoItemPreviewBuilder(repeatItem.item),
-                        previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                        layoutRegionMargin: {
-                          left: 16,
-                          right: 16,
-                          top: 16,
-                          bottom: 4
-                        },
-                        hapticFeedbackMode: HapticFeedbackMode.ENABLED,
-                        mask: true,
-                        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                          style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                        }) : undefined
-                      })
-                    .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
-                      {
-                        preview: VideoItemPreviewBuilder(repeatItem.item),
-                        previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                        layoutRegionMargin: {
-                          left: 16,
-                          right: 16,
-                          top: 16,
-                          bottom: 4
-                        },
-                        mask: true,
-                        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                          style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                        }) : undefined
-                      })
-                  })
-                  .key((item: VideoMetadata, _index: number) => item.date + item.title + item.last_play +
-                    item.size.toString() + item.time)
-                  .virtualScroll()
-              }
-              .columnsTemplate('1fr '.repeat(this.list_line).trim())
-              .columnsGap(16)
-              .rowsGap(16)
-              .contentEndOffset(SafeHeight.bottomSafeHeight)
-              .padding({ left: 16, right: 16 })
-              .onScrollIndex((first: number) => {
-                if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-                  this.updateIndexerOnScroll(first)
+                    .key((item: VideoMetadata, _index: number) => item.date + item.title + item.last_play +
+                      item.size.toString() + item.time)
+                    .virtualScroll()
                 }
-              })
-              .clip(false)
-              .scrollBar(BarState.Off)
-              .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
-              .width('100%')
-              .height('100%')
-              .layoutWeight(1)
-            }
+                .clip(false)
+                .lanes(this.list_line)
+                .layoutWeight(1)
+                .contentEndOffset(SafeHeight.bottomSafeHeight)
+                .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
+                .height('100%')
+                .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+                .chainAnimation(true)
+                .scrollBar(BarState.Off)
+                .onScrollIndex((start: number, _end: number, _center: number) => {
+                  if (this.currentSortField === SortField.NAME && this.pinyinSort) {
+                    this.updateIndexerOnScroll(start)
+                  }
+                })
+              } else {
+                WaterFlow({ scroller: this.waterFlowScroller, layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW }) {
+                  Repeat<VideoMetadata>(this.videoDataSource.data)
+                    .each((repeatItem: RepeatItem<VideoMetadata>) => {
+                      FlowItem() {
+                        VideoCardItem({
+                          item: repeatItem.item,
+                          delMultipleList: this.delMultipleList
+                        }).width('100%')
+                      }
+                      .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
+                        (Setting.backgroundImageSrc.length > 0 ?
+                          $r('app.color.start_window_background_blur') :
+                          $r('app.color.start_window_background')))
+                      .borderRadius(12)
+                      .width('100%')
+                      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
+                      .onClick(async () => {
+                        if (this.batchWorking) {
+                          return
+                        }
+                        if (this.multipleChooseState === Visibility.Visible) {
+                          if (this.delMultipleList.some(v => v.date === repeatItem.item.date)) {
+                            this.delMultipleList = this.delMultipleList.filter(v => v.date !== repeatItem.item.date)
+                          } else {
+                            this.delMultipleList = [...this.delMultipleList, repeatItem.item]
+                          }
+                        } else {
+                          await this.clickItem(repeatItem.item)
+                        }
+                      })
+                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
+                        {
+                          preview: VideoItemPreviewBuilder(repeatItem.item),
+                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
+                          layoutRegionMargin: {
+                            left: 16,
+                            right: 16,
+                            top: 16,
+                            bottom: 4
+                          },
+                          hapticFeedbackMode: HapticFeedbackMode.ENABLED,
+                          mask: true,
+                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
+                          }) : undefined
+                        })
+                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
+                        {
+                          preview: VideoItemPreviewBuilder(repeatItem.item),
+                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
+                          layoutRegionMargin: {
+                            left: 16,
+                            right: 16,
+                            top: 16,
+                            bottom: 4
+                          },
+                          mask: true,
+                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
+                          }) : undefined
+                        })
+                    })
+                    .key((item: VideoMetadata, _index: number) => item.date + item.title + item.last_play +
+                      item.size.toString() + item.time)
+                    .virtualScroll()
+                }
+                .columnsTemplate('1fr '.repeat(this.list_line).trim())
+                .columnsGap(16)
+                .rowsGap(16)
+                .contentEndOffset(SafeHeight.bottomSafeHeight)
+                .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
+                .onScrollIndex((first: number) => {
+                  if (this.currentSortField === SortField.NAME && this.pinyinSort) {
+                    this.updateIndexerOnScroll(first)
+                  }
+                })
+                .clip(false)
+                .scrollBar(BarState.Off)
+                .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+                .height('100%')
+                .layoutWeight(1)
+              }
 
-            if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-              if (this.activeAlphabet.length > 0) {
+              if (this.showAlphabetIndexer) {
                 VideoAlphabetIndexerBuilder({
                   letters: this.activeAlphabet,
                   selected: this.indexerSelected,
-                  alignLeft: IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand),
+                  alignLeft: this.indexerOnLeft,
                   onSelect: (index: number) => {
                     this.scrollToLetter(this.activeAlphabet[index])
                   }
                 })
               }
-            } else if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
+            }
+            .width('100%')
+            .height('100%')
+            .alignItems(VerticalAlign.Top)
+            .reverse(this.indexerOnLeft)
+
+            if (this.currentSortField !== SortField.NAME || !this.pinyinSort) {
               ScrollBarBuilder({
-                videoListController: this.listScroller,
-                fileFolderLength: 0
-              })
-            } else {
-              ScrollBarBuilder({
-                videoListController: this.waterFlowScroller,
+                videoListController: Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY ?
+                  this.listScroller : this.waterFlowScroller,
                 fileFolderLength: 0
               })
             }
@@ -1060,7 +1082,7 @@ export struct PrivacySpace { // 隐私空间页
               icon: $r('sys.symbol.gearshape'),
               isEnabled: true,
               action: () => {
-                this.isPresent = true
+                this.openPrivacySettings()
               }
             }
           }]
@@ -1104,7 +1126,7 @@ export struct PrivacySpace { // 隐私空间页
       const privacySpaceParams =
         this.pathStack.getParamByName(NavigationAddress.PRIVACY_SPACE)[0] as PrivacySpaceParams
       if (privacySpaceParams?.needGotoSetting) {
-        this.isPresent = true
+        this.openPrivacySettings()
       }
       IntellectualGripPostureUtil.createHoldingHandStatus(this.holdingHandCallback)
     })

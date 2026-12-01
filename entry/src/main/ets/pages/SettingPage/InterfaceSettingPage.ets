@@ -1,7 +1,7 @@
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
-import { SettingsMenuItem } from '../../component/SettingComponent/SettingsMenuItem'
-import { SettingsSegmentButtonItem } from '../../component/SettingComponent/SettingsSegmentButtonItem'
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsMenuItemBuilder } from '../../component/SettingComponent/SettingsMenuItem'
+import { SettingsSegmentButtonItemBuilder } from '../../component/SettingComponent/SettingsSegmentButtonItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 import { DefaultStartupFolderDialog } from '../../component/Dialog/DefaultStartupFolderDialog'
 import { CoverLayoutMode, ListDisplayMode } from '../../common/enum/DisplayMode'
 import Preferences from '../../database/Preferences'
@@ -42,7 +42,7 @@ export struct InterfaceSettingPage {
       List({ scroller: this.listScroller }) {
         // ListItem() {
         //   Column({ space: 4 }) {
-        //     SettingsToggleItem({
+        //     SettingsToggleItemBuilder({
         //       symbol: $r('sys.symbol.car'),
         //       message: $r('app.string.hicar_layout'),
         //       enable: HiCar.manual,
@@ -55,7 +55,7 @@ export struct InterfaceSettingPage {
         //   }
         // }
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: $r('sys.symbol.doc_plaintext_and_folder'),
             message: $r('app.string.home_style'),
             tips: [$r('app.string.home_style_list'), $r('app.string.home_style_directory')],
@@ -67,7 +67,7 @@ export struct InterfaceSettingPage {
         }
 
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY ? $r('sys.symbol.list_bullet_square') :
               $r('sys.symbol.grid'),
             message: $r('app.string.list_layout'),
@@ -82,7 +82,7 @@ export struct InterfaceSettingPage {
         }
 
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: Setting.coverLayout === CoverLayoutMode.VERTICAL_PLATE ?
               $r('sys.symbol.rectangle_uphalf_inset_filled') : $r('sys.symbol.rectangle_lefthalf_inset_filled'),
             message: $r('app.string.cover_layout'),
@@ -97,7 +97,7 @@ export struct InterfaceSettingPage {
 
         ListItem() {
           Column({ space: 4 }) {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.rectangle_uphalf_inset_filled'),
               message: $r('app.string.random_cover'),
               enable: Setting.randomCover,
@@ -116,7 +116,7 @@ export struct InterfaceSettingPage {
         }
 
         ListItem() {
-          SettingsMenuItem({
+          SettingsMenuItemBuilder({
             symbol: $r('sys.symbol.list_number'),
             message: $r('app.string.max_list_count'),
             tag: 'VIP',
@@ -131,7 +131,7 @@ export struct InterfaceSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.doc_text_badge_clock'),
             message: $r('app.string.enable_recent_play'),
             enable: Setting.recentPlay,
@@ -146,7 +146,7 @@ export struct InterfaceSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.folder'),
             message: $r('app.string.home_show_folder_tabs'),
             enable: Setting.showToast,

@@ -1,6 +1,15 @@
 import { SafeHeight } from '../../utils/ObservedUtil'
 
-export const VIDEO_ALPHABET_INDEXER_WIDTH: number = 28
+const VIDEO_ALPHABET_INDEXER_WIDTH: number = 28
+const INDEXER_OUTER_MARGIN: number = 6
+
+export function getVideoListPaddingForIndexer(visible: boolean, alignLeft: boolean): Padding {
+  const adjacentPadding = visible ? 4 : 16
+  return {
+    left: alignLeft ? adjacentPadding : 16,
+    right: alignLeft ? 16 : adjacentPadding
+  }
+}
 
 export interface VideoAlphabetIndexerParams {
   letters: string[]
@@ -8,8 +17,6 @@ export interface VideoAlphabetIndexerParams {
   onSelect: (index: number) => void
   alignLeft: boolean
   topInset?: number
-  offsetX?: number
-  edgeMargin?: number
 }
 
 @Builder
@@ -23,15 +30,14 @@ export function VideoAlphabetIndexerBuilder($$: VideoAlphabetIndexerParams) {
     .popupColor($r('app.color.main_color'))
     .selectedBackgroundColor($r('app.color.main_color'))
     .popupBackground($r('app.color.start_window_background'))
-    .itemSize(20)
+    .itemSize(16)
     .width(VIDEO_ALPHABET_INDEXER_WIDTH)
     .autoCollapse(true)
-    .offset({ x: $$.offsetX ?? 0 })
     .height(`calc(100% - ${($$.topInset ?? 0) + SafeHeight.bottomSafeHeight}vp)`)
     .margin({
       top: $$.topInset ?? 0,
       bottom: SafeHeight.bottomSafeHeight,
-      left: $$.alignLeft ? ($$.edgeMargin ?? 2) : 0,
-      right: $$.alignLeft ? 0 : ($$.edgeMargin ?? 2)
+      left: $$.alignLeft ? INDEXER_OUTER_MARGIN : 0,
+      right: $$.alignLeft ? 0 : INDEXER_OUTER_MARGIN
     })
 }

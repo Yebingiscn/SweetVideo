@@ -16,6 +16,9 @@ import { VideoListController } from '../../controller/VideoListController'
 import { ImageFancyModifier } from '../../common/AttributeModifierConfig'
 import { LibraryItemFocus, LibraryKeyboard } from '../../utils/KeyboardShortcuts'
 import { MaterialCapability } from '../../common/MaterialCapability'
+import MediaSortUtil from '../../utils/MediaSortUtil'
+import { FULL_ALPHABET } from '../../utils/NameSortUtil'
+import { getVideoListPaddingForIndexer, VideoAlphabetIndexerBuilder } from './VideoAlphabetIndexerBuilder'
 
 enum DirectoryCoverPlacement {
   LIST,
@@ -30,6 +33,7 @@ export struct DirectoryView {
   @Consumer() libraryKeyboard: LibraryKeyboard = new LibraryKeyboard()
   @Param videoListController: VideoListController = new VideoListController()
   @Param searchValue: string = ''
+  @Param indexerOnLeft: boolean = false
   @Local _searchValue: string = ''
   @Param directoryVideos: VideoMetadata[] = []
   @Param directoryLayout: ListDisplayMode = Setting.listDisplayMode
@@ -42,10 +46,14 @@ export struct DirectoryView {
   @Event onVideoTap: (item: VideoMetadata, list?: VideoMetadata[]) => Promise<void> = async () => {
   }
   @Local directoryEntries: DirectoryEntry[] = []
+  @Local directoryAlphabet: string[] = []
+  @Local directoryIndexerSelected: number = 0
   @Local directoryHero: DirectoryHero | undefined = undefined
   @Local directorySharedFolderDate: string = ''
   private directoryIndex: FolderDirectory = new FolderDirectory([])
   private directoryIndexDirty: boolean = true
+  private directoryLetters: string[] = []
+  private directoryLetterIndexes: Map<string, number> = new Map()
   private directoryRestoreTimer: number | undefined = undefined
   private directoryNavigationTimer: number | undefined = undefined
   private directoryHeroTimer: number | undefined = undefined
@@ -125,6 +133,7 @@ export struct DirectoryView {
       return
     }
     this.directoryEntries = entries
+    this.rebuildDirectoryAlphabet()
     const selected = this.videoListController.directoryFolderSelection
     if (selected) {
       const dates = this.selectableFolderDates()
@@ -556,63 +565,76 @@ export struct DirectoryView {
             .fontSize(17).fontColor($r('sys.color.font_secondary'))
         }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
-        Repeat<string>([this.directoryKey()])
-          .each((directory: RepeatItem<string>) => {
-            if (this.directoryLayout === ListDisplayMode.CARD_DISPLAY) {
-              WaterFlow({
-                scroller: this.videoListController.directoryWaterFlowScroller,
-                layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW,
-                footer: this.DirectoryBottomSpaceBuilder
-              }) {
-                this.DirectoryEntriesBuilder()
+        Row() {
+          Repeat<string>([this.directoryKey()])
+            .each((directory: RepeatItem<string>) => {
+              if (this.directoryLayout === ListDisplayMode.CARD_DISPLAY) {
+                WaterFlow({
+                  scroller: this.videoListController.directoryWaterFlowScroller,
+                  layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW,
+                  footer: this.DirectoryBottomSpaceBuilder
+                }) {
+                  this.DirectoryEntriesBuilder()
+                }
+                .columnsTemplate('1fr '.repeat(this.videoListController.listLine).trim())
+                .columnsGap(16)
+                .rowsGap(16)
+                .padding(getVideoListPaddingForIndexer(this.directoryAlphabet.length > 0, this.indexerOnLeft))
+                .scrollBar(BarState.Off)
+                .edgeEffect(EdgeEffect.Spring)
+                .height('100%')
+                .layoutWeight(1)
+                .onAppear(() => {
+                  this.restoreDirectoryScroll(directory.item)
+                })
+                .onScrollIndex((first: number) => {
+                  this.saveDirectoryScrollIndex(directory.item, first)
+                })
+                .onDidScroll(() => {
+                  this.saveDirectoryScrollOffset(directory.item)
+                })
+              } else {
+                List({
+                  scroller: this.videoListController.directoryScroller, space: 16,
+                  initialIndex: Math.min(this.videoListController.directoryFirstIndexes.get(directory.item) ?? 0,
+                    this.directoryEntries.length - 1)
+                }) {
+                  this.DirectoryEntriesBuilder()
+                }
+                .lanes(this.videoListController.listLine, 16)
+                .padding(getVideoListPaddingForIndexer(this.directoryAlphabet.length > 0, this.indexerOnLeft))
+                .contentEndOffset(SafeHeight.bottomSafeHeight + 80)
+                .scrollBar(BarState.Off)
+                .edgeEffect(EdgeEffect.Spring)
+                .height('100%')
+                .layoutWeight(1)
+                .onAppear(() => {
+                  this.restoreDirectoryScroll(directory.item)
+                })
+                .onScrollIndex((first: number) => {
+                  this.saveDirectoryScrollIndex(directory.item, first)
+                })
+                .onDidScroll(() => {
+                  this.saveDirectoryScrollOffset(directory.item)
+                })
               }
-              .columnsTemplate('1fr '.repeat(this.videoListController.listLine).trim())
-              .columnsGap(16)
-              .rowsGap(16)
-              .padding({ left: 16, right: 16 })
-              .scrollBar(BarState.Off)
-              .edgeEffect(EdgeEffect.Spring)
-              .width('100%')
-              .height('100%')
-              .layoutWeight(1)
-              .onAppear(() => {
-                this.restoreDirectoryScroll(directory.item)
-              })
-              .onScrollIndex((first: number) => {
-                this.saveDirectoryScrollIndex(directory.item, first)
-              })
-              .onDidScroll(() => {
-                this.saveDirectoryScrollOffset(directory.item)
-              })
-            } else {
-              List({
-                scroller: this.videoListController.directoryScroller, space: 16,
-                initialIndex: Math.min(this.videoListController.directoryFirstIndexes.get(directory.item) ?? 0,
-                  this.directoryEntries.length - 1)
-              }) {
-                this.DirectoryEntriesBuilder()
-              }
-              .lanes(this.videoListController.listLine, 16)
-              .padding({ left: 16, right: 16 })
-              .contentEndOffset(SafeHeight.bottomSafeHeight + 80)
-              .scrollBar(BarState.Off)
-              .edgeEffect(EdgeEffect.Spring)
-              .width('100%')
-              .height('100%')
-              .layoutWeight(1)
-              .onAppear(() => {
-                this.restoreDirectoryScroll(directory.item)
-              })
-              .onScrollIndex((first: number) => {
-                this.saveDirectoryScrollIndex(directory.item, first)
-              })
-              .onDidScroll(() => {
-                this.saveDirectoryScrollOffset(directory.item)
-              })
-            }
-          })
-          // 这里只按目录 key 重建滚动容器；虚拟化由容器内部的条目 Repeat 负责。
-          .key((key: string) => key)
+            })
+            // 这里只按目录 key 重建滚动容器；虚拟化由容器内部的条目 Repeat 负责。
+            .key((key: string) => key)
+
+          if (this.directoryAlphabet.length > 0) {
+            VideoAlphabetIndexerBuilder({
+              letters: this.directoryAlphabet,
+              selected: this.directoryIndexerSelected,
+              alignLeft: this.indexerOnLeft,
+              onSelect: (index: number) => this.scrollToDirectoryLetter(index)
+            })
+          }
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .alignItems(VerticalAlign.Top)
+        .reverse(this.indexerOnLeft)
       }
     }
     .padding({ top: (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100) })
@@ -675,9 +697,44 @@ export struct DirectoryView {
     .opacity(hero.contentHidden ? 1 : 0)
   }
 
+  private rebuildDirectoryAlphabet(): void {
+    this.directoryLetterIndexes.clear()
+    this.directoryLetters = this.directoryEntries.map((entry: DirectoryEntry, index: number) => {
+      const letter = entry.folder ? MediaSortUtil.getFirstLetter(entry.folder.name) :
+        MediaSortUtil.getFirstLetterForVideo(entry.video!)
+      if (!this.directoryLetterIndexes.has(letter)) {
+        this.directoryLetterIndexes.set(letter, index)
+      }
+      return letter
+    })
+    this.directoryAlphabet = FULL_ALPHABET.filter(letter => this.directoryLetterIndexes.has(letter))
+    const first = this.videoListController.directoryFirstIndexes.get(this.directoryKey()) ?? 0
+    const index = Math.min(first, this.directoryLetters.length - 1)
+    this.directoryIndexerSelected = Math.max(0, this.directoryAlphabet.indexOf(this.directoryLetters[index]))
+  }
+
+  private scrollToDirectoryLetter(index: number): void {
+    const target = this.directoryLetterIndexes.get(this.directoryAlphabet[index])
+    if (target === undefined || this.videoListController.directoryTransitioning) {
+      return
+    }
+    if (this.directoryRestoreTimer !== undefined) {
+      clearTimeout(this.directoryRestoreTimer)
+      this.directoryRestoreTimer = undefined
+    }
+    this.directoryIndexerSelected = index
+    this.videoListController.getActiveScroller().scrollToIndex(target, false, ScrollAlign.START)
+  }
+
   private saveDirectoryScrollIndex(key: string, first: number): void {
-    if (key === this.directoryKey() && !this.videoListController.directoryTransitioning &&
-      this.directoryRestoreTimer === undefined) {
+    if (key !== this.directoryKey()) {
+      return
+    }
+    const index = this.directoryAlphabet.indexOf(this.directoryLetters[first])
+    if (index >= 0 && this.directoryIndexerSelected !== index) {
+      this.directoryIndexerSelected = index
+    }
+    if (!this.videoListController.directoryTransitioning && this.directoryRestoreTimer === undefined) {
       this.videoListController.directoryFirstIndexes.set(key, first)
     }
   }

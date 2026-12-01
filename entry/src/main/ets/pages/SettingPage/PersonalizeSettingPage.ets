@@ -1,9 +1,9 @@
 import ImageStorage from '../../utils/ImageStorage'
 import ImageFileUtil from '../../utils/ImageFileUtil'
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
-import { SettingsSegmentButtonItem } from '../../component/SettingComponent/SettingsSegmentButtonItem'
-import { SettingsSliderItem } from '../../component/SettingComponent/SettingsSliderItem'
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsSegmentButtonItemBuilder } from '../../component/SettingComponent/SettingsSegmentButtonItem'
+import { SettingsSliderItemBuilder } from '../../component/SettingComponent/SettingsSliderItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 import Preferences from '../../database/Preferences'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { PathUtils } from '../../utils/PathUtils'
@@ -55,7 +55,7 @@ export struct PersonalizeSettingPage {
     HdsNavDestination() {
       List({ scroller: this.listScroller }) {
         ListItem() {
-          SettingsSegmentButtonItem({
+          SettingsSegmentButtonItemBuilder({
             symbol: $r('sys.symbol.sun'),
             message: $r('app.string.display_mode'),
             tips: [$r('app.string.display_mode_auto'), $r('app.string.display_mode_light'), $r('app.string.display_mode_dark')],
@@ -79,7 +79,7 @@ export struct PersonalizeSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.doc_text_badge_clock'),
             message: $r('app.string.wallpaper_switch'),
             enable: Setting.enableBackgroundDarkImage,
@@ -95,7 +95,7 @@ export struct PersonalizeSettingPage {
 
         if (Setting.backgroundImageSrc.length > 0) {
           ListItem() {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.blur_bar'),
               message: $r('app.string.list_item_bg_blur'),
               tag: 'VIP',
@@ -157,7 +157,7 @@ export struct PersonalizeSettingPage {
 
         if (Setting.backgroundImageSrc.length > 0) {
           ListItem() {
-            SettingsSliderItem({
+            SettingsSliderItemBuilder({
               symbol: $r('sys.symbol.livephoto'),
               message: $r('app.string.wallpaper_blur'),
               textSliderMode: false,

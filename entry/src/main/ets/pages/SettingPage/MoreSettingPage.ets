@@ -2,7 +2,7 @@ import { salmonLogger } from 'salmonlogger'
 import { DocMarkdown } from '../../component/common/DocMarkdown'
 import NavigationAddress from '../../common/NavigationCommon'
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 import Preferences from '../../database/Preferences'
 import PreferencesUtil from '../../database/PreferencesUtil'
 import FileFolderUtil from '../../utils/FileFolderUtil'
@@ -102,7 +102,7 @@ export struct MoreSettingPage {
 
         if (canIUse('SystemCapability.Window.SessionManager')) {
           ListItem() {
-            SettingsToggleItem({
+            SettingsToggleItemBuilder({
               symbol: $r('sys.symbol.display'),
               message: $r('app.string.fixed_scaling'),
               tag: 'VIP',

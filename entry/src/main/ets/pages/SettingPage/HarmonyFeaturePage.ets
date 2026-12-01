@@ -1,4 +1,4 @@
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
 import { formProvider } from '@kit.FormKit'
 import { deviceInfo, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
@@ -36,7 +36,7 @@ export struct HarmonyFeaturePage {
         if (KnockShareUtil.isSupported()) {
           ListItem() {
             Column() {
-              SettingsToggleItem({
+              SettingsToggleItemBuilder({
                 symbol: $r('sys.symbol.cheers'),
                 message: $r('app.string.feature_tap_share'),
                 enable: Setting.knockShareEnabled,
@@ -57,7 +57,7 @@ export struct HarmonyFeaturePage {
         if (canIUse('SystemCapability.MultimodalAwareness.Motion')) {
           ListItem() {
             Column() {
-              SettingsToggleItem({
+              SettingsToggleItemBuilder({
                 symbol: $r('sys.symbol.hand_draw'),
                 message: $r('app.string.feature_grip_posture'),
                 enable: Setting.gripPostureEnabled,
@@ -78,7 +78,7 @@ export struct HarmonyFeaturePage {
         if (MediaSmartGestureSession.isSupported()) {
           ListItem() {
             Column() {
-              SettingsToggleItem({
+              SettingsToggleItemBuilder({
                 symbol: $r('sys.symbol.hand_point_up_tap'),
                 message: $r('app.string.feature_smart_gesture'),
                 tag: 'VIP',

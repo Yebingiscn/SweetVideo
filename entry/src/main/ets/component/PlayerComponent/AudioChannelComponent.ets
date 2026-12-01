@@ -1,5 +1,5 @@
+import { Binding } from '@kit.ArkUI'
 import { MpvAudioChannelMode } from '../../controller/MpvController/MpvTypes'
-import type { PlayerControllerInterface } from '../../controller/PlayerControllerFactory'
 
 class ChannelOption {
   mode: number = 0
@@ -11,40 +11,36 @@ class ChannelOption {
   }
 }
 
-@ComponentV2
-export struct AudioChannelComponent {
-  private static readonly CHANNEL_OPTIONS: ChannelOption[] = [
-    new ChannelOption(MpvAudioChannelMode.STEREO, $r('app.string.channel_stereo')),
-    new ChannelOption(MpvAudioChannelMode.LEFT_ONLY, $r('app.string.channel_left_only')),
-    new ChannelOption(MpvAudioChannelMode.RIGHT_ONLY, $r('app.string.channel_right_only'))
-  ]
-  @Require @Param player: PlayerControllerInterface
-  @Event onSelect: (_mode: number) => void = () => {
-  }
+const CHANNEL_OPTIONS: ChannelOption[] = [
+  new ChannelOption(MpvAudioChannelMode.STEREO, $r('app.string.channel_stereo')),
+  new ChannelOption(MpvAudioChannelMode.LEFT_ONLY, $r('app.string.channel_left_only')),
+  new ChannelOption(MpvAudioChannelMode.RIGHT_ONLY, $r('app.string.channel_right_only'))
+]
 
-  build() {
-    Row() {
-      Repeat<ChannelOption>(AudioChannelComponent.CHANNEL_OPTIONS)
-        .each((repeatItem: RepeatItem<ChannelOption>) => {
-          Text(repeatItem.item.label)
-            .fontSize(14)
-            .height(32)
-            .padding({ left: 8, right: 8 })
-            .maxLines(1)
-            .fontColor(this.player.audioChannelMode === repeatItem.item.mode ? $r('sys.color.white') :
-              $r('app.color.text_color'))
-            .backgroundColor(
-              this.player.audioChannelMode === repeatItem.item.mode ? $r('app.color.main_color') : Color.Transparent)
-            .borderRadius(16)
-            .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-            .onClick(() => {
-              this.onSelect(repeatItem.item.mode)
-            })
-        })
-        .key((item: ChannelOption) => item.mode.toString())
-    }
-    .width('100%')
-    .justifyContent(FlexAlign.SpaceEvenly)
-    .alignItems(VerticalAlign.Center)
+@Builder
+export function AudioChannelBuilder(selectedMode: Binding<number>, onSelect: (mode: number) => void) {
+  Row() {
+    Repeat<ChannelOption>(CHANNEL_OPTIONS)
+      .each((repeatItem: RepeatItem<ChannelOption>) => {
+        Text(repeatItem.item.label)
+          .fontSize(14)
+          .height(32)
+          .padding({ left: 8, right: 8 })
+          .maxLines(1)
+          .fontColor(selectedMode.value === repeatItem.item.mode ? $r('sys.color.white') :
+            $r('app.color.text_color'))
+          .backgroundColor(
+            selectedMode.value === repeatItem.item.mode ? $r('app.color.main_color') : Color.Transparent)
+          .borderRadius(16)
+          .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
+          .onClick(() => {
+            onSelect(repeatItem.item.mode)
+          })
+      })
+      .key((item: ChannelOption) => item.mode.toString())
   }
+  .padding({ top: 8 })
+  .width('100%')
+  .justifyContent(FlexAlign.SpaceEvenly)
+  .alignItems(VerticalAlign.Center)
 }

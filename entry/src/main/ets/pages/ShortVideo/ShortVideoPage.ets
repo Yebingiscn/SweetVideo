@@ -5,7 +5,7 @@ import {
 } from '../../component/PlayerComponent/PlaybackRangeDialog'
 import { playbackPolicyMarkers } from '../../component/PlayerComponent/PlaybackPolicyMarkers'
 import MediaLibraryService from '../../utils/MediaLibraryService'
-import { BaseGestureHandlingProposal, PageSwitchActionProposal, uiMaterial, window } from '@kit.ArkUI'
+import { BaseGestureHandlingProposal, PageSwitchActionProposal, uiMaterial, UIUtils, window } from '@kit.ArkUI'
 import { BusinessError, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
 import { ShortVideoItem } from '../../component/ShortVideo/ShortVideoItem'
 import NavigationAddress, { PlayerEngine, PlayerParams, ShortVideoParams } from '../../common/NavigationCommon'
@@ -17,11 +17,11 @@ import PermissionUtil from '../../utils/PermissionUtil'
 import PiPWindowUtil from '../../utils/PiPWindowUtil'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import ToolsUtil from '../../utils/ToolsUtil'
-import { PlaybackSpeedListComponent } from '../../component/PlayerComponent/PlaybackSpeedComponent'
+import { PlaybackSpeedListBuilder } from '../../component/PlayerComponent/PlaybackSpeedComponent'
 import VideoInfoUtil from '../../utils/VideoInfoUtil'
 import { SwipingPlayTimePanelBuilder } from '../../component/PlayerComponent/SwipingPlayTimePanelBuilder'
 import VideoOperateUtil from '../../utils/VideoOperateUtil'
-import { RepeatModeButtonComponent } from '../../component/PlayerComponent/RepeatModeButtonComponent'
+import { RepeatModeButtonBuilder } from '../../component/PlayerComponent/RepeatModeButtonComponent'
 import { SweetRepeatMode } from '../../common/enum/SweetRepeatMode'
 import {
   AnimatedPlaybackTimeBuilder,
@@ -163,10 +163,8 @@ export struct ShortVideoPage {
 
   @Builder
   PlaybackSpeedMenuBuilder() {
-    PlaybackSpeedListComponent({
-      selectedSpeed: this.manager.playbackSpeed,
-      onSpeedChange: (speed: number) => this.manager.selectSpeed(speed)
-    })
+    PlaybackSpeedListBuilder(UIUtils.makeBinding<number>(() => this.manager.playbackSpeed),
+      (speed: number) => this.manager.selectSpeed(speed))
   }
 
   @Builder
@@ -245,13 +243,9 @@ export struct ShortVideoPage {
           }) : undefined
         })
 
-        RepeatModeButtonComponent({
-          repeatMode: this.manager.repeatMode,
-          playing: this.manager.playing,
-          playTime: this.manager.currentTime,
-          compact: true,
-          onRepeatModeChange: (repeatMode) => this.manager.selectRepeatMode(repeatMode)
-        })
+        RepeatModeButtonBuilder(UIUtils.makeBinding<SweetRepeatMode>(() => this.manager.repeatMode), true,
+          () => this.manager.playing, () => this.manager.currentTime,
+          (repeatMode) => this.manager.selectRepeatMode(repeatMode))
 
         Button({ type: ButtonType.Circle, stateEffect: false }) {
           SymbolGlyph($r('sys.symbol.gearshape'))

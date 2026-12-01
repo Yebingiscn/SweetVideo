@@ -2,7 +2,7 @@ import MediaLibraryService from '../../utils/MediaLibraryService'
 import { DeleteType } from '../../common/enum/DeleteType'
 import { VideoSource } from '../../common/enum/VideoSource'
 import { VideoMetadata } from '../../interfaces/VideoMetadataInterface'
-import { DeleteOptionsGroup } from './DeleteOptionsGroup'
+import { DeleteOptionsBuilder } from './DeleteOptionsGroup'
 
 @CustomDialog
 export struct BatchVideoDeleteDialog {
@@ -36,7 +36,7 @@ export struct BatchVideoDeleteDialog {
         .textAlign(TextAlign.Start)
         .lineHeight(20)
 
-      DeleteOptionsGroup({
+      DeleteOptionsBuilder({
         deleteOption: this.deleteOption,
         permanentDeleteVisibility: this.getPermanentDeleteVisibility(),
         moveToRecentVisibility: this.getMoveToRecentVisibility(),

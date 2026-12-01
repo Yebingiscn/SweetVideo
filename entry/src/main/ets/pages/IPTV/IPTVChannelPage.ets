@@ -9,11 +9,11 @@ import { PathUtils } from '../../utils/PathUtils'
 import ToolsUtil from '../../utils/ToolsUtil'
 import VideoOperateUtil from '../../utils/VideoOperateUtil'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
-import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
+import { LengthMetrics, uiMaterial, UIUtils } from '@kit.ArkUI'
 import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit.UIDesignKit'
 import { salmonLogger } from 'salmonlogger'
 import { ImageFancyModifier } from '../../common/AttributeModifierConfig'
-import { SearchComponent } from '../../component/VideoItemComponent/SearchComponent'
+import { SearchFieldBuilder } from '../../component/VideoItemComponent/SearchComponent'
 import { SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
 import { MaterialCapability } from '../../common/MaterialCapability'
 
@@ -165,12 +165,11 @@ export struct IPTVChannelPage {
   @Builder
   SearchBuilder() {
     Row({ space: 10 }) {
-      SearchComponent({
+      SearchFieldBuilder({
         controller: this.searchController,
-        searchValue: this.searchValue,
-        onSearchValueChange: (v: string) => {
+        searchValue: UIUtils.makeBinding<string>(() => this.searchValue, (v: string) => {
           this.searchValue = v
-        },
+        }),
         onChange: () => {
           this.rebuildChannels()
         }

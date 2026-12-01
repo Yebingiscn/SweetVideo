@@ -12,7 +12,7 @@ import Preferences from '../../database/Preferences'
 import { SortField } from '../../common/enum/SortField'
 import { FileFolderListBuilder } from '../FileFolderComponent/FileFolderListComponent'
 import { FolderContextMenu, FolderMenuAction, FolderMenuActions } from '../FileFolderComponent/FileFolderSelectBuilder'
-import { SortMenuComponent } from '../common/SortMenuComponent'
+import { FOLDER_SORT_MENU_ITEMS, SortMenuBuilder } from '../common/SortMenuComponent'
 import FileFolderUtil from '../../utils/FileFolderUtil'
 import ToolsUtil from '../../utils/ToolsUtil'
 import VideoUtils from '../../utils/VideoUtil'
@@ -220,40 +220,6 @@ export struct SideBarFolderComponent {
       }, this.folderMenuActions.playDisc)
   }
 
-  @Builder
-  FolderSortMenuBuilder() {
-    SortMenuComponent({
-      currentSortField: this.folderSortField,
-      currentSortAsc: this.folderSortAsc,
-      pinyinSort: this.folderPinyinSort,
-      pinyinSortField: SortField.FOLDER_NAME,
-      items: [
-        {
-          field: SortField.FOLDER_NAME,
-          textResource: $r('app.string.sort_folder_by_name'),
-          onAction: (): void => this.handleFolderSort(SortField.FOLDER_NAME, true)
-        },
-        {
-          field: SortField.FOLDER_DATETIME,
-          textResource: $r('app.string.sort_folder_by_datetime'),
-          onAction: (): void => this.handleFolderSort(SortField.FOLDER_DATETIME, false)
-        },
-        {
-          field: SortField.FOLDER_COUNT,
-          textResource: $r('app.string.sort_folder_by_count'),
-          onAction: (): void => this.handleFolderSort(SortField.FOLDER_COUNT, false)
-        }
-      ],
-      onPinyinSortChange: (value: boolean): void => {
-        this.folderPinyinSort = value
-        Preferences.savePinyinSort(PathUtils.appContext!, this.folderPinyinSort)
-        if (this.folderSortField === SortField.FOLDER_NAME) {
-          void this.sortFoldersByName()
-        }
-      }
-    })
-  }
-
   build() {
     List({ space: 0, scroller: this.sideBarScroller }) {
       if (this.folderSelectionMode && this.currentSourceTab === 0) {
@@ -317,7 +283,15 @@ export struct SideBarFolderComponent {
               .fontColor([$r('sys.color.font_tertiary')])
           }.attributeModifier(new ButtonFancyModifier(28, 28))
           .backgroundColor(Color.Transparent)
-          .bindMenu(this.FolderSortMenuBuilder,
+          .bindMenu(SortMenuBuilder({
+            currentSortField: this.folderSortField,
+            currentSortAsc: this.folderSortAsc,
+            pinyinSort: this.folderPinyinSort,
+            pinyinSortField: SortField.FOLDER_NAME,
+            items: FOLDER_SORT_MENU_ITEMS,
+            onSort: (field: SortField, defaultAsc: boolean): void => this.handleFolderSort(field, defaultAsc),
+            onPinyinSortChange: (value: boolean): void => this.handlePinyinSortChange(value)
+          }),
             {
               hapticFeedbackMode: HapticFeedbackMode.ENABLED,
               systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
@@ -568,6 +542,14 @@ export struct SideBarFolderComponent {
         break
     }
     this.fileFolderListChange(homeFolder ? [homeFolder, ...otherFolders] : otherFolders)
+  }
+
+  private handlePinyinSortChange(value: boolean): void {
+    this.folderPinyinSort = value
+    Preferences.savePinyinSort(PathUtils.appContext!, value)
+    if (this.folderSortField === SortField.FOLDER_NAME) {
+      void this.sortFoldersByName()
+    }
   }
 
   private async sortFoldersByName(): Promise<void> {

@@ -84,7 +84,7 @@ export class WindowUtil {
   }
 
   public static async fullScreenOperate(screen_height: number, screen_width: number,
-    windowClass: Promise<window.Window | undefined>): Promise<window.Orientation.AUTO_ROTATION_RESTRICTED | window.Orientation.AUTO_ROTATION_LANDSCAPE | undefined> {
+    windowClass: Promise<window.Window | undefined>, rotationLocked?: boolean): Promise<window.Orientation | undefined> {
     if (HiCar.enabled) {
       return undefined
     }
@@ -117,21 +117,35 @@ export class WindowUtil {
         case window.WindowStatusType.FULL_SCREEN:
         case window.WindowStatusType.UNDEFINED:
         default:
-          return WindowUtil.getWindowOrientation(screen_height, screen_width)
+          return WindowUtil.getWindowOrientation(screen_height, screen_width, rotationLocked)
       }
     }
     return undefined
   }
 
-  public static getWindowOrientation(screen_height: number, screen_width: number) {
-    return screen_height > screen_width
-      ? window.Orientation.AUTO_ROTATION_LANDSCAPE
-      : window.Orientation.AUTO_ROTATION_RESTRICTED
+  public static isPortrait(width: number, height: number): boolean {
+    return height > width
+  }
+
+  public static isLongPortrait(width: number, height: number): boolean {
+    return height / width > 1.4
+  }
+
+  public static getWindowOrientation(screen_height: number, screen_width: number,
+    rotationLocked?: boolean): window.Orientation {
+    const portrait = WindowUtil.isPortrait(screen_width, screen_height)
+    if (rotationLocked === undefined) {
+      return portrait ? window.Orientation.AUTO_ROTATION_LANDSCAPE : window.Orientation.AUTO_ROTATION_RESTRICTED
+    }
+    if (rotationLocked) {
+      return portrait ? window.Orientation.LANDSCAPE : window.Orientation.PORTRAIT
+    }
+    return portrait ? window.Orientation.USER_ROTATION_LANDSCAPE : window.Orientation.USER_ROTATION_PORTRAIT
   }
 
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   public static async exitFullScreen(windowClass: Promise<window.Window | undefined>,
-    screenWidth: number, screenHeight: number): Promise<void> {
+    screenWidth: number, screenHeight: number, rotationLocked: boolean): Promise<void> {
     if (HiCar.enabled || !canIUse('SystemCapability.Window.SessionManager')) {
       return
     }
@@ -148,7 +162,8 @@ export class WindowUtil {
       } else if (AppStorage.get<boolean>('enableLandscapeMultiWindow')) {
         await WindowUtil.disableLandscapeMultiWindow(windowClass)
       } else if (screenWidth > screenHeight) {
-        await win.setPreferredOrientation(window.Orientation.AUTO_ROTATION_RESTRICTED)
+        await win.setPreferredOrientation(rotationLocked ? window.Orientation.PORTRAIT :
+          window.Orientation.AUTO_ROTATION_RESTRICTED)
       }
     } catch (error) {
       salmonLogger.addLog(TAG, '退出全屏失败: ' + (error as Error).message, true)

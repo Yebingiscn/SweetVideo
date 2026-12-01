@@ -1,7 +1,7 @@
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
-import { SettingsSliderItem } from '../../component/SettingComponent/SettingsSliderItem'
-import { SettingsToggleItem } from '../../component/SettingComponent/SettingsToggleItem'
-import { SettingsMenuItem } from '../../component/SettingComponent/SettingsMenuItem'
+import { SettingsSliderItemBuilder } from '../../component/SettingComponent/SettingsSliderItem'
+import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
+import { SettingsMenuItemBuilder } from '../../component/SettingComponent/SettingsMenuItem'
 import Preferences from '../../database/Preferences'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { PathUtils } from '../../utils/PathUtils'
@@ -44,7 +44,7 @@ export struct SubtitleSettingPage {
         }
 
         ListItem() {
-          SettingsMenuItem({
+          SettingsMenuItemBuilder({
             symbol: $r('sys.symbol.textformat_size_square'),
             message: ToolsUtil.getStringResource($r('app.string.auto_select_subtitle_language').id),
             list: this.subtitleLanguages,
@@ -57,7 +57,7 @@ export struct SubtitleSettingPage {
         }
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.title_size'),
             message: ToolsUtil.getStringResource($r('app.string.font_size').id),
             selected: Number(Setting.subtitleSize),
@@ -76,7 +76,7 @@ export struct SubtitleSettingPage {
         }
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.celiakeyboard_menu_icon_size'),
             message: ToolsUtil.getStringResource($r('app.string.vertical_position').id),
             selected: Setting.subtitlePosition,
@@ -95,7 +95,7 @@ export struct SubtitleSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.bold'),
             message: ToolsUtil.getStringResource($r('app.string.bold').id),
             enable: Setting.subtitleBold,
@@ -108,7 +108,7 @@ export struct SubtitleSettingPage {
         }
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.italic'),
             message: ToolsUtil.getStringResource($r('app.string.italic').id),
             enable: Setting.subtitleItalic,
@@ -123,7 +123,7 @@ export struct SubtitleSettingPage {
         this.ColorPalette(0)
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.rectangle_portrait_filled_on_rectangle_portrait'),
             message: ToolsUtil.getStringResource($r('app.string.outline_width').id),
             selected: Setting.subtitleBorderSize,
@@ -144,7 +144,7 @@ export struct SubtitleSettingPage {
         this.ColorPalette(1)
 
         ListItem() {
-          SettingsToggleItem({
+          SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.wand_and_stars'),
             message: ToolsUtil.getStringResource($r('app.string.subtitle_shadow').id),
             enable: Setting.subtitleShadowEnabled,
@@ -158,7 +158,7 @@ export struct SubtitleSettingPage {
 
         if (Setting.subtitleShadowEnabled) {
           ListItem() {
-            SettingsSliderItem({
+            SettingsSliderItemBuilder({
               symbol: $r('sys.symbol.shadow'),
               message: ToolsUtil.getStringResource($r('app.string.shadow_strength').id),
               selected: Setting.subtitleShadowSize,
@@ -180,7 +180,7 @@ export struct SubtitleSettingPage {
         }
 
         ListItem() {
-          SettingsSliderItem({
+          SettingsSliderItemBuilder({
             symbol: $r('sys.symbol.rectangle_lefthalf_inset_filled'),
             message: ToolsUtil.getStringResource($r('app.string.background_opacity').id),
             selected: Setting.subtitleBackgroundOpacity,
@@ -323,7 +323,7 @@ export struct SubtitleSettingPage {
     }
 
     ListItem() {
-      SettingsMenuItem({
+      SettingsMenuItemBuilder({
         symbol: $r('sys.symbol.textformat_size_square'),
         message: $r('app.string.ai_subtitle_source_language'),
         list: this.aiSourceLanguages,
@@ -343,7 +343,7 @@ export struct SubtitleSettingPage {
     }
 
     ListItem() {
-      SettingsMenuItem({
+      SettingsMenuItemBuilder({
         symbol: $r('sys.symbol.title_size'),
         message: $r('app.string.font_size'),
         list: this.aiFontSizes,
@@ -358,7 +358,7 @@ export struct SubtitleSettingPage {
     this.ColorPalette(3)
 
     ListItem() {
-      SettingsMenuItem({
+      SettingsMenuItemBuilder({
         symbol: $r('sys.symbol.rectangle_lefthalf_inset_filled'),
         message: $r('app.string.ai_subtitle_panel_opacity'),
         list: this.aiPanelOpacities,
@@ -386,7 +386,7 @@ export struct SubtitleSettingPage {
   @Builder
   private AITargetLanguageMenu(englishSource: boolean) {
     ListItem() {
-      SettingsMenuItem({
+      SettingsMenuItemBuilder({
         symbol: $r('sys.symbol.textformat_size_square'),
         message: $r('app.string.ai_subtitle_target_language'),
         list: englishSource ? this.aiTargetLanguages : [this.aiTargetLanguages[0]],
