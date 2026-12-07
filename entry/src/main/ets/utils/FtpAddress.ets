@@ -2,6 +2,7 @@ import ToolsUtil from './ToolsUtil'
 import { FtpServer } from '../interfaces/FtpInterface'
 
 export interface ParsedFtpAddress {
+  scheme: string
   host: string
   port: number
   path: string
@@ -12,8 +13,12 @@ export interface ParsedFtpAddress {
   directory: boolean
 }
 
-/** Public URLs are encoded; native FFmpeg paths are decoded exactly once. */
+/** Public URLs are encoded; native paths are decoded exactly once. */
 export default class FtpAddress {
+  static scheme(value: string): string | undefined {
+    return /^(ftp|ftpes|ftps):\/\//i.exec(value.trim())?.[1].toLowerCase()
+  }
+
   static path(value: string): string {
     if (/[\\\u0000-\u001f\u007f]/.test(value)) throw new Error(ToolsUtil.getStringResource($r('app.string.ftp_invalid_address').id))
     const parts = value.split('/').filter((part: string) => part.length > 0)
@@ -43,9 +48,10 @@ export default class FtpAddress {
 
   static parse(value: string): ParsedFtpAddress {
     const raw = value.trim()
-    const match = /^ftp:\/\/([^/]+)(\/.*)?$/i.exec(raw)
+    const match = /^(ftp|ftpes|ftps):\/\/([^/]+)(\/.*)?$/i.exec(raw)
     if (!match || /[\u0000-\u0020\u007f\\]/.test(raw)) throw new Error(ToolsUtil.getStringResource($r('app.string.ftp_invalid_address').id))
-    let authority = match[1]
+    const scheme = match[1].toLowerCase()
+    let authority = match[2]
     let user = '', password = '', hasUser = false, hasPassword = false
     const at = authority.lastIndexOf('@')
     if (at >= 0) {
@@ -61,12 +67,12 @@ export default class FtpAddress {
       FtpAddress.credentials(user, password)
     }
     const hostPort = /^(\[[0-9a-f:.]+\]|[a-z0-9._-]+)(?::([0-9]+))?$/i.exec(authority)
-    const port = hostPort?.[2] ? Number(hostPort[2]) : 21
+    const port = hostPort?.[2] ? Number(hostPort[2]) : (scheme === 'ftps' ? 990 : 21)
     if (!hostPort || port < 1 || port > 65535 || !Number.isInteger(port)) throw new Error(ToolsUtil.getStringResource($r('app.string.ftp_invalid_address').id))
-    const path = match[2] ?? '/'
+    const path = match[3] ?? '/'
     if (/[?#]/.test(path)) throw new Error(ToolsUtil.getStringResource($r('app.string.ftp_invalid_address').id))
-    return { host: hostPort[1].toLowerCase(), port: port, path: FtpAddress.decode(path), user: user,
-      password: password, hasUser: hasUser, hasPassword: hasPassword, directory: !match[2] || path.endsWith('/') }
+    return { scheme: scheme, host: hostPort[1].toLowerCase(), port: port, path: FtpAddress.decode(path), user: user,
+      password: password, hasUser: hasUser, hasPassword: hasPassword, directory: !match[3] || path.endsWith('/') }
   }
 
   static base(value: string): string {
@@ -76,7 +82,7 @@ export default class FtpAddress {
   }
 
   static root(address: ParsedFtpAddress): string {
-    return `ftp://${address.host}:${address.port}/`
+    return `${address.scheme}://${address.host}:${address.port}/`
   }
 
   static uri(server: FtpServer, path: string): string {

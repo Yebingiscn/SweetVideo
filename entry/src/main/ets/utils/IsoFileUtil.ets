@@ -38,6 +38,24 @@ export interface IsoFileInfo {
  * ISO文件处理工具类
  */
 export default class IsoFileUtil {
+  static isNetworkImage(uri: string): boolean {
+    const source = uri.trim()
+    return /^(smb|webdav|sweetftp|ftp|ftpes|ftps):\/\//i.test(source) && IsoFileUtil.isIsoFile(source)
+  }
+
+  static async probeRemoteSacd(read: (start: number, end: number) => Promise<ArrayBuffer>): Promise<boolean> {
+    const start = SACD_TOC_OFFSETS[0]
+    const end = SACD_TOC_OFFSETS[1] + SACD_TOC_MAGIC.length - 1
+    const bytes = new Uint8Array(await read(start, end))
+    return SACD_TOC_OFFSETS.some(offset => IsoFileUtil.hasSacdMarker(bytes, offset - start))
+  }
+
+  private static hasSacdMarker(bytes: Uint8Array, offset: number): boolean {
+    return offset + SACD_TOC_MAGIC.length <= bytes.length &&
+      bytes.subarray(offset, offset + SACD_TOC_MAGIC.length).every((value: number, index: number) =>
+        value === SACD_TOC_MAGIC.charCodeAt(index))
+  }
+
   private static probeSacd(fd: number, fileSize: number): boolean {
     const buffer = new ArrayBuffer(SACD_TOC_MAGIC.length)
     const bytes = new Uint8Array(buffer)
@@ -55,7 +73,7 @@ export default class IsoFileUtil {
         salmonLogger.addLog(TAG, '读取 SACD 标记失败，偏移 ' + offset + '，错误码 ' + code, true)
         continue
       }
-      if (bytes.every((value: number, index: number): boolean => value === SACD_TOC_MAGIC.charCodeAt(index))) {
+      if (IsoFileUtil.hasSacdMarker(bytes, 0)) {
         return true
       }
     }
@@ -271,8 +289,7 @@ export default class IsoFileUtil {
    * @returns 是否为ISO文件
    */
   static isIsoFile(filePath: string): boolean {
-    const extension = filePath.toLowerCase().split('.').pop()
-    return extension === 'iso'
+    return /\.iso$/i.test(filePath)
   }
 
   /**

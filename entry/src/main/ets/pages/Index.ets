@@ -54,6 +54,7 @@ import lazy { GetVipPage } from './SettingPage/GetVipPage'
 import lazy { CrashPage } from './SettingPage/CrashPage'
 import lazy { MoreSettingPage } from './SettingPage/MoreSettingPage'
 import lazy { InterfaceSettingPage } from './SettingPage/InterfaceSettingPage'
+import lazy { PlayerControlsSettingPage } from './SettingPage/PlayerControlsSettingPage'
 import lazy { PlayerSettingPage } from './SettingPage/PlayerSettingPage'
 import lazy { SubtitleSettingPage } from './SettingPage/SubtitleSettingPage'
 import lazy { SettingsPage } from './SettingPage/SettingPage'
@@ -332,7 +333,7 @@ struct Index {
                 return
               }
               if (scaleValue > 1.5) {
-                const authMode = Setting.privacyAuthMode
+                const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
                 if (authMode === PrivacyAuthMode.PASSWORD) {
                   ToolsUtil.showToast(
                     ToolsUtil.getStringResource($r('app.string.privacy_enter_via_password').id))
@@ -595,6 +596,8 @@ struct Index {
       SubtitleSettingPage()
     } else if (name == NavigationAddress.INTERFACE_SETTING_PAGE) {
       InterfaceSettingPage()
+    } else if (name == NavigationAddress.PLAYER_CONTROLS_SETTING_PAGE) {
+      PlayerControlsSettingPage()
     } else if (name == NavigationAddress.PRIVACY_ERROR_LIST) {
       PrivacySpaceErrorList()
     } else if (name == NavigationAddress.MORE_SETTING_PAGE) {

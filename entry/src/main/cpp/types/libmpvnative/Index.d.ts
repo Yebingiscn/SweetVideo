@@ -40,6 +40,8 @@ declare module 'libmpvnative.so' {
     port: number;
     user: string;
     password: string;
+    scheme?: string;
+    caCertificate?: string;
   }
   export interface FtpEntry {
     name: string;
@@ -49,6 +51,8 @@ declare module 'libmpvnative.so' {
   export function ftpList(options: FtpOptions, path: string, token: string): Promise<FtpEntry[]>;
   export function ftpOpen(options: FtpOptions, path: string, token: string): Promise<string>;
   export function ftpClose(url: string): void;
+  export function openWebDavImage(url: string, authorization: string, size: number, token: string): string;
+  export function closeWebDavImage(url: string): void;
   export function ftpCancel(token: string): void;
   export interface SmbOptions {
     host: string;

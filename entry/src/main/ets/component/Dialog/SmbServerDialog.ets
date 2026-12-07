@@ -19,7 +19,6 @@ export struct SmbServerDialog {
   @State domain: string = ''
   @State seal: boolean = false
   @State busy: boolean = false
-  @State message: string = ''
   private serverId: string = ''
   private active: boolean = false
 
@@ -36,7 +35,6 @@ export struct SmbServerDialog {
     this.domain = server?.domain ?? ''
     this.seal = server?.seal ?? false
     this.password = ''
-    this.message = ''
     if (server) {
       this.busy = true
       try {
@@ -46,7 +44,8 @@ export struct SmbServerDialog {
         }
       } catch (error) {
         if (this.active) {
-          this.message = ToolsUtil.getStringResource($r('app.string.reenter_password_save').id)
+          ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.reenter_password_save').id),
+            ToolsUtil.TOAST_LONG_MS)
         }
       } finally {
         this.busy = false
@@ -94,9 +93,6 @@ export struct SmbServerDialog {
             .selectedColor($r('app.color.main_color'))
         }.width('100%')
 
-        if (this.message) {
-          Text(this.message).fontSize(13).fontColor($r('app.color.text_color')).width('100%')
-        }
         if (this.busy) {
           LoadingProgress().width(24).height(24)
         }
@@ -125,9 +121,9 @@ export struct SmbServerDialog {
     }.scrollBar(BarState.Off).constraintSize({ maxHeight: '90%' })
   }
 
-  private applyAddress(): void {
+  private applyAddress(): boolean {
     if (!SmbAddress.isSmb(this.host)) {
-      return
+      return false
     }
     const address = SmbAddress.parse(this.host)
     this.host = address.host
@@ -139,14 +135,20 @@ export struct SmbServerDialog {
       this.domain = address.domain
       if (address.hasPassword) this.password = address.password
     }
-    this.message = ToolsUtil.getStringResource($r('app.string.smb_address_parsed').id)
+    return true
   }
 
   private parseAddress(): void {
+    if (!this.active || this.busy) {
+      return
+    }
     try {
-      this.applyAddress()
+      if (this.applyAddress()) {
+        ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.smb_address_parsed').id))
+      }
     } catch (error) {
-      this.message = error instanceof Error ? error.message : ToolsUtil.getStringResource($r('app.string.invalid_smb_address').id)
+      ToolsUtil.showToast(error instanceof Error ? error.message :
+        ToolsUtil.getStringResource($r('app.string.invalid_smb_address').id), ToolsUtil.TOAST_LONG_MS)
     }
   }
 
@@ -184,7 +186,6 @@ export struct SmbServerDialog {
       return
     }
     this.busy = true
-    this.message = ''
     try {
       const server = this.server()
       if (save) {
@@ -197,12 +198,13 @@ export struct SmbServerDialog {
       } else {
         await SmbUtil.list(server, server.initialPath ?? '', this.password)
         if (this.active) {
-          this.message = ToolsUtil.getStringResource($r('app.string.smb_connect_success').id)
+          ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.smb_connect_success').id))
         }
       }
     } catch (error) {
       if (this.active) {
-        this.message = error instanceof Error ? error.message : ToolsUtil.getStringResource($r('app.string.smb_operation_failed').id)
+        ToolsUtil.showToast(error instanceof Error ? error.message :
+          ToolsUtil.getStringResource($r('app.string.smb_operation_failed').id), ToolsUtil.TOAST_LONG_MS)
       }
     } finally {
       this.busy = false

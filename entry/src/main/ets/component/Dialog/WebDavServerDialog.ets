@@ -14,7 +14,6 @@ export struct WebDavServerDialog {
   @State user: string = ''
   @State password: string = ''
   @State busy: boolean = false
-  @State message: string = ''
   private serverId: string = ''
   private active: boolean = false
   private request: WebDavRequest | undefined = undefined
@@ -24,14 +23,20 @@ export struct WebDavServerDialog {
     const server = WebDavUtil.editingServer
     this.serverId = server?.id ?? util.generateRandomUUID(true)
     this.name = server?.name ?? ''; this.address = server?.baseUrl ?? ''
-    this.user = server?.user ?? ''; this.password = ''; this.message = ''
+    this.user = server?.user ?? ''; this.password = ''
     if (server) {
       this.busy = true
       try {
         const password = await WebDavUtil.password(server.id)
         if (this.active) this.password = password
-      } catch (_) { if (this.active) this.message = ToolsUtil.getStringResource($r('app.string.reenter_password_save').id) }
-      finally { if (this.active) this.busy = false }
+      } catch (_) {
+        if (this.active) {
+          ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.reenter_password_save').id),
+            ToolsUtil.TOAST_LONG_MS)
+        }
+      } finally {
+        if (this.active) this.busy = false
+      }
     }
   }
 
@@ -56,9 +61,6 @@ export struct WebDavServerDialog {
           .type(InputType.Password).onChange((value: string) => this.password = value)
         Text($r('app.string.webdav_hint'))
           .fontSize(13).fontColor($r('app.color.text_color')).opacity(0.6).width('100%')
-        if (this.message) {
-          Text(this.message).fontSize(13).fontColor($r('app.color.text_color')).width('100%')
-        }
         if (this.busy) { LoadingProgress().width(24).height(24) }
         Row({ space: 10 }) {
           Button($r('app.string.cancel')).layoutWeight(1).attributeModifier(new ButtonFancyModifier('', 44))
@@ -78,7 +80,7 @@ export struct WebDavServerDialog {
 
   private async run(save: boolean): Promise<void> {
     if (this.busy) return
-    this.busy = true; this.message = ''
+    this.busy = true
     const request = new WebDavRequest()
     this.request = request
     try {
@@ -91,10 +93,15 @@ export struct WebDavServerDialog {
         if (this.active) { this.onSaved?.(); this.controller?.close() }
       } else {
         await WebDavUtil.list(server, '', this.password, request)
-        if (this.active) this.message = ToolsUtil.getStringResource($r('app.string.webdav_connect_success').id)
+        if (this.active) {
+          ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.webdav_connect_success').id))
+        }
       }
     } catch (error) {
-      if (this.active) this.message = error instanceof Error ? error.message : ToolsUtil.getStringResource($r('app.string.webdav_operation_failed').id)
+      if (this.active) {
+        ToolsUtil.showToast(error instanceof Error ? error.message :
+          ToolsUtil.getStringResource($r('app.string.webdav_operation_failed').id), ToolsUtil.TOAST_LONG_MS)
+      }
     } finally {
       request.close()
       if (this.request === request) this.request = undefined

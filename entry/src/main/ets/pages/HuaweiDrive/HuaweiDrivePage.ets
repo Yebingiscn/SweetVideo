@@ -1,3 +1,4 @@
+import { DirectoryBarItem, DirectoryBreadcrumb } from '../../component/common/DirectoryBar'
 import HuaweiDriveConfig from '../../common/HuaweiDriveConfig'
 import { VideoMetadata } from '../../interfaces/VideoMetadataInterface'
 import {
@@ -28,6 +29,7 @@ export struct HuaweiDrivePage {
   @Local showAuthWeb: boolean = false
   @Local errorMessage: string = ''
   @Local oauthState: string = ''
+  private directoryScroller: Scroller = new Scroller()
   private listScroller: Scroller = new Scroller()
   private webController: webview.WebviewController = new webview.WebviewController()
 
@@ -270,37 +272,17 @@ export struct HuaweiDrivePage {
         .backgroundColor($r('app.color.list_item_background'))
       }
 
-      Scroll() {
-        Row({ space: 5 }) {
-          Repeat<HuaweiDriveFolderPath>(this.folderPath)
-            .each((item: RepeatItem<HuaweiDriveFolderPath>) => {
-              Row({ space: 5 }) {
-                Text(item.item.name)
-                  .fontSize(13)
-                  .fontColor(item.index === this.folderPath.length - 1 ?
-                    $r('app.color.text_color') : $r('app.color.main_color'))
-                  .maxLines(1)
-                if (item.index < this.folderPath.length - 1) {
-                  SymbolGlyph($r('sys.symbol.chevron_right'))
-                    .fontSize(12)
-                    .fontColor([$r('app.color.text_color')])
-                    .opacity(0.45)
-                }
-              }
-              .onClick(() => {
-                if (item.index < this.folderPath.length - 1) {
-                  this.folderPath = this.folderPath.slice(0, item.index + 1)
-                  void this.loadCurrentFolder()
-                }
-              })
-            })
-            .key((item: HuaweiDriveFolderPath) => item.id)
-        }
-        .padding({ left: 18, right: 18, bottom: 8 })
+      Row() {
+        DirectoryBreadcrumb({
+          scroller: this.directoryScroller,
+          items: this.directoryBreadcrumbItems,
+          currentId: this.folderPath[this.folderPath.length - 1].id,
+          enabled: true,
+          onSelect: (id: string) => this.openBreadcrumbFolder(id)
+        })
       }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
       .width('100%')
+      .padding({ left: 18, right: 18, bottom: 8 })
 
       if (this.loading) {
         Column({ space: 10 }) {
@@ -399,6 +381,20 @@ export struct HuaweiDrivePage {
         void this.playOnline(file)
       }
     })
+  }
+
+  @Computed
+  get directoryBreadcrumbItems(): DirectoryBarItem[] {
+    return this.folderPath.map((folder: HuaweiDriveFolderPath): DirectoryBarItem =>
+      ({ id: folder.id, title: folder.name }))
+  }
+
+  private openBreadcrumbFolder(id: string): void {
+    const index = this.folderPath.findIndex((folder: HuaweiDriveFolderPath) => folder.id === id)
+    if (index >= 0 && index < this.folderPath.length - 1) {
+      this.folderPath = this.folderPath.slice(0, index + 1)
+      void this.loadCurrentFolder()
+    }
   }
 
   private async initialize(): Promise<void> {

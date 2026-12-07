@@ -13,6 +13,8 @@ import TextEncodingUtil from './TextEncodingUtil'
 import SmbAddress, { ParsedSmbAddress } from './SmbAddress'
 import { salmonLogger } from 'salmonlogger'
 import ToolsUtil from './ToolsUtil'
+import IsoFileUtil from './IsoFileUtil'
+import { SUPPORT_AUDIO_FORMAT } from '../common/Constants'
 
 const TAG = 'SmbUtil'
 
@@ -100,7 +102,7 @@ export default class SmbUtil {
     try {
       const entries = await smbList(SmbUtil.options(server, secret), path)
       const directories = entries.filter((entry: SmbEntry) => entry.directory).length
-      const playable = entries.filter((entry: SmbEntry) => !entry.directory && SmbUtil.playable(entry.name)).length
+      const playable = entries.filter((entry: SmbEntry) => !entry.directory && SmbUtil.playable(entry.name, true)).length
       salmonLogger.addLog(TAG, `[SMB] 列目录成功 server=${server.id} path=${path} entries=${entries.length} ` +
         `directories=${directories} playable=${playable} filtered=${entries.length - directories - playable}`)
       const indices = await sortDirectoryIndices(entries.map((entry, index) =>
@@ -239,7 +241,14 @@ export default class SmbUtil {
     return smbOpenDisc(SmbUtil.options(server, password ?? await SmbUtil.password(server.id)), path, util.generateRandomUUID(true))
   }
 
-  static playable(name: string): boolean {
+  static playable(name: string, smbSource: boolean = false): boolean {
+    if (IsoFileUtil.isIsoFile(name)) {
+      return true
+    }
+    if (smbSource && name.includes('.') &&
+      SUPPORT_AUDIO_FORMAT.includes(name.slice(name.lastIndexOf('.') + 1).toLowerCase())) {
+      return true
+    }
     return /\.(mp4|mkv|avi|mov|wmv|flv|ts|m2ts|mxf|mts|m4v|webm|mpg|mpeg|rm|rmvb|vob|mp3|flac|wav|aac|m4a|ogg|opus|ape|aiff|aif|wma|dff|dsf|wv|dts|ac3|eac3|av3a)$/i.test(
       name)
   }

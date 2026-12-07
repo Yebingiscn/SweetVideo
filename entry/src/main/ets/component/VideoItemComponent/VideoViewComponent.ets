@@ -37,7 +37,8 @@ import { uiMaterial, UIUtils } from '@kit.ArkUI'
 import MediaLibraryService from '../../utils/MediaLibraryService'
 import { HiCar } from '../../utils/HiCarUtil'
 import IntellectualGripPostureUtil from '../../utils/IntellectualGripPostureUtil'
-import { KeyboardShortcuts, LibraryKeyboard } from '../../utils/KeyboardShortcuts'
+import { LibraryKeyboard } from '../../utils/KeyboardShortcuts'
+import { DIRECTORY_TAB_HEIGHT, DirectoryBarItem, DirectoryBreadcrumb, DirectoryFolderTab } from '../common/DirectoryBar'
 import HomeSidebarLayout from '../../utils/HomeSidebarLayout'
 import { salmonLogger } from 'salmonlogger'
 import { MaterialCapability } from '../../common/MaterialCapability'
@@ -96,8 +97,6 @@ export struct VideoView {
   private folderNavigationTimer: number | undefined = undefined
   private viewAlive: boolean = false
   private searchBarFolderKey: string = ''
-  private readonly FOLDER_TAB_MIN_WIDTH: number = 64
-  private readonly FOLDER_TAB_HEIGHT: number = 32
 
   @Computed
   get showStandardToolbarActions(): boolean {
@@ -500,56 +499,29 @@ export struct VideoView {
     .animation({ duration: 300, curve: Curve.Ease })
   }
 
+  @Computed
+  get directoryBreadcrumbItems(): DirectoryBarItem[] {
+    const items: DirectoryBarItem[] = [{ id: '', title: $r('app.string.directory_all_folders') }]
+    if (!this.videoListController.directoryOverview) {
+      this.directoryPath.forEach((folder: FileFolder) => {
+        items.push({ id: folder.date, title: folder.name })
+      })
+    }
+    return items
+  }
+
   @Builder
   DirectoryBreadcrumbBuilder() {
-    Scroll(this.breadcrumbScroller) {
-      Row({ space: 8 }) {
-        Button($r('app.string.directory_all_folders'), { type: ButtonType.Normal })
-          .attributeModifier(new ButtonFancyModifier('', ''))
-          .fontSize(13)
-          .fontColor(this.videoListController.directoryOverview ?
-            $r('app.color.main_color') : $r('app.color.text_color'))
-          .backgroundColor(Color.Transparent)
-          .padding({ left: 4, right: 4 })
-          .onKeyEvent((event: KeyEvent): boolean => {
-            if (KeyboardShortcuts.activate(event)) {
-              this.libraryKeyboard.directoryNavigation = true
-            }
-            return false
-          })
-          .onClick(() => {
-            this.videoListController.requestDirectory(null)
-          })
-        if (!this.videoListController.directoryOverview) {
-          Repeat<FileFolder>(this.directoryPath)
-            .each((folder: RepeatItem<FileFolder>) => {
-              Row({ space: 8 }) {
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize(10).fontColor([$r('sys.color.font_tertiary')])
-                Button(folder.item.name, { type: ButtonType.Normal })
-                  .attributeModifier(new ButtonFancyModifier('', ''))
-                  .fontSize(13)
-                  .fontColor(this.videoListController.folder?.date === folder.item.date ?
-                    $r('app.color.main_color') : $r('app.color.text_color'))
-                  .backgroundColor(Color.Transparent)
-                  .padding({ left: 4, right: 4 })
-                  .constraintSize({ maxWidth: 160 })
-                  .onKeyEvent((event: KeyEvent): boolean => {
-                    if (KeyboardShortcuts.activate(event)) {
-                      this.libraryKeyboard.directoryNavigation = true
-                    }
-                    return false
-                  })
-                  .onClick(() => {
-                    this.videoListController.requestDirectory(folder.item.date)
-                  })
-              }.height(36)
-            })
-            .key((folder: FileFolder) => folder.date + folder.name)
-        }
-      }.height(36).justifyContent(FlexAlign.Start)
-    }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
-    .align(Alignment.Start)
+    DirectoryBreadcrumb({
+      scroller: this.breadcrumbScroller,
+      items: this.directoryBreadcrumbItems,
+      currentId: this.videoListController.directoryOverview ? '' : (this.videoListController.folder?.date ?? ''),
+      enabled: true,
+      onSelect: (id: string) => this.videoListController.requestDirectory(id || null),
+      onKeyboardActivate: () => {
+        this.libraryKeyboard.directoryNavigation = true
+      }
+    })
   }
 
   @Builder
@@ -653,38 +625,23 @@ export struct VideoView {
       Repeat<FileFolder>(FileFolderUtil.flattenTree(this.file_folder_list))
         .each((repeatItem: RepeatItem<FileFolder>) => {
           ListItem() {
-            Row() {
-              Text(repeatItem.item.name)
-                .fontSize(13)
-                .fontWeight(this.videoListController?.folder?.date === repeatItem.item.date ? FontWeight.Bold :
-                  FontWeight.Medium)
-                .fontColor(this.videoListController?.folder?.date === repeatItem.item.date ?
-                  $r('sys.color.white') : $r('app.color.text_color'))
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .maxLines(1)
-                .padding({ left: 16, right: 16 })
-            }
-            .attributeModifier(new LightMaterialModifier())
-            .backgroundColor(this.videoListController?.folder?.date === repeatItem.item.date ?
-              $r('app.color.main_color') : Color.Transparent)
-            .height(this.FOLDER_TAB_HEIGHT)
-            .constraintSize({ minWidth: this.FOLDER_TAB_MIN_WIDTH })
-            .borderRadius(16)
-            .justifyContent(FlexAlign.Center)
-            .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-            .onClick(() => {
-              if (this.videoListController.multipleChooseState === Visibility.Visible) {
-                return
-              }
-              if (this.videoListController?.folder?.date !== repeatItem.item.date) {
+            DirectoryFolderTab({
+              item: { id: repeatItem.item.date, title: repeatItem.item.name },
+              current: this.videoListController.folder?.date === repeatItem.item.date,
+              enabled: true,
+              onSelect: () => {
+                if (this.videoListController.multipleChooseState === Visibility.Visible ||
+                  this.videoListController.folder?.date === repeatItem.item.date) {
+                  return
+                }
                 const treeFolders = FileFolderUtil.flattenTree(this.file_folder_list)
-                const targetIndex = treeFolders.findIndex(f => f.date === repeatItem.item.date)
+                const targetIndex = treeFolders.findIndex(folder => folder.date === repeatItem.item.date)
                 if (targetIndex !== -1) {
                   this.switchToFolderByIndex(targetIndex)
                 }
               }
             })
-          }.height(this.FOLDER_TAB_HEIGHT)
+          }.height(DIRECTORY_TAB_HEIGHT)
         })
         .key((item: FileFolder) => item.date)
         .virtualScroll()

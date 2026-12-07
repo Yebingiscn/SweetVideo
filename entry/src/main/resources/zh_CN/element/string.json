@@ -68,19 +68,13 @@
       "name": "mpv_conf_save_failed",
       "value": "配置保存失败，请重试"
     },
-    {"value":"画面比例","name":"hicar_aspect"},
-    {"value":"音轨","name":"hicar_audio"},
-    {"value":"章节","name":"hicar_chapters"},
     {"value":"HiCar 车载布局","name":"hicar_layout"},
     {"value":"连接 HiCar 时自动启用，也可手动开启预览。放大触控区域，将常用操作集中在左侧。","name":"hicar_layout_tip"},
-    {"value":"更多播放操作","name":"hicar_more_controls"},
     {"value":"下一首","name":"hicar_next"},
     {"value":"暂停","name":"hicar_pause"},
     {"value":"播放","name":"hicar_play"},
     {"value":"选集","name":"hicar_playlist"},
     {"value":"上一首","name":"hicar_previous"},
-    {"value":"播放速度","name":"hicar_speed"},
-    {"value":"字幕","name":"hicar_subtitles"},
     {
       "name": "home_style",
       "value": "首页样式"
@@ -386,6 +380,10 @@
       "value": "进入方式"
     },
     {
+      "name": "privacy_auth_mode_save_failed",
+      "value": "进入方式保存失败，请重试"
+    },
+    {
       "name": "privacy_auth_mode_face",
       "value": "人脸"
     },
@@ -570,10 +568,6 @@
       "value": "界面设置"
     },
     {
-      "name": "settings_personalize",
-      "value": "个性界面"
-    },
-    {
       "name": "settings_playback",
       "value": "播放设置"
     },
@@ -584,6 +578,14 @@
     {
       "name": "settings_subtitle_style",
       "value": "字幕样式"
+    },
+    {
+      "name": "subtitle_settings_group",
+      "value": "字幕类型"
+    },
+    {
+      "name": "settings_regular_subtitles",
+      "value": "普通字幕"
     },
     {
       "name": "settings_harmony",
@@ -656,10 +658,6 @@
     {
       "name": "default_start_page_iptv",
       "value": "IPTV源列表"
-    },
-    {
-      "name": "appearance_title",
-      "value": "界面"
     },
     {
       "name": "display_mode",
@@ -2514,10 +2512,6 @@
       "value": "线路 %d"
     },
     {
-      "name": "current_label",
-      "value": "当前"
-    },
-    {
       "name": "zero_channels",
       "value": "0 个频道"
     },
@@ -3995,7 +3989,7 @@
     },
     {
       "name": "ftp_invalid_address",
-      "value": "FTP 地址或路径无效，请使用 ftp://主机:端口/目录/，特殊字符需转义"
+      "value": "FTP 地址或路径无效。请使用 ftp://、ftpes:// 或 ftps://，并转义特殊字符。"
     },
     {
       "name": "ftp_invalid_credentials",
@@ -4107,7 +4101,7 @@
     },
     {
       "name": "ftp_address_placeholder",
-      "value": "ftp://192.168.1.10:21/videos/"
+      "value": "ftp://主机/目录/"
     },
     {
       "name": "ftp_user_placeholder",
@@ -4115,7 +4109,7 @@
     },
     {
       "name": "ftp_hint",
-      "value": "普通 FTP 不加密账号和文件，建议在可信局域网使用。目录相对于登录目录；需要 MLSD 目录列表和 REST 随机读取。"
+      "value": "路径相对于登录目录。浏览需要 MLSD，拖动进度需要 REST。普通 FTP 为明文传输。"
     },
     {
       "name": "ftp_connect_success",
@@ -4126,8 +4120,40 @@
       "value": "FTP 操作失败"
     },
     {
-      "name": "ftp_plain_only",
-      "value": "当前仅支持普通 FTP，暂不支持 FTPS 或 SFTP"
+      "name": "sftp_unsupported",
+      "value": "暂不支持 SFTP"
+    },
+    {
+      "name": "ftp_mode_plain",
+      "value": "普通 FTP"
+    },
+    {
+      "name": "ftp_mode_explicit",
+      "value": "FTPES（显式 TLS）"
+    },
+    {
+      "name": "ftp_mode_implicit",
+      "value": "FTPS（隐式 TLS）"
+    },
+    {
+      "name": "ftp_ca_placeholder",
+      "value": "自定义 CA 证书（PEM，可选）"
+    },
+    {
+      "name": "ftp_invalid_ca",
+      "value": "请输入有效的 PEM 格式 CA 证书"
+    },
+    {
+      "name": "ftp_tls_unavailable",
+      "value": "当前构建未提供 FTPS 功能"
+    },
+    {
+      "name": "ftp_tls_certificate",
+      "value": "服务器证书校验失败，请检查主机名及受信任的 CA 证书"
+    },
+    {
+      "name": "ftp_tls_failed",
+      "value": "TLS 握手失败，请检查加密模式和端口"
     },
     {
       "name": "audio_external_import",
@@ -4188,10 +4214,6 @@
     {
       "name": "audio_external_empty",
       "value": "音频文件为空"
-    },
-    {
-      "name": "audio_external_save_failed",
-      "value": "外挂音频设置保存失败"
     },
     {
       "name": "privacy_recovery_scan",
@@ -4345,6 +4367,10 @@
     },
     {"name":"network_bluray_prepare_failed","value":"无法读取网络原盘，请检查连接、权限及 BDMV 目录是否完整"},
     {"name":"network_bluray_core_required","value":"当前 MPV 内核尚不支持网络原盘，请更新播放器内核"},
+    {"name":"network_iso_prepare_failed","value":"无法读取网络镜像，请检查连接和读取权限"},
+    {"name":"network_iso_mpv_required","value":"网络 ISO 镜像需要使用 MPV 播放"},
+    {"name":"network_iso_core_required","value":"请更新 MPV 内核以播放网络蓝光和 DVD 镜像"},
+    {"name":"webdav_iso_range_required","value":"WebDAV 服务器需支持按字节范围读取 ISO 文件"},
     {"name":"screenshot_processing","value":"正在截图…"},
     {"name":"screenshot_queued","value":"截图已加入队列"},
     {"name":"screenshot_failed","value":"截图失败，请重试"},
@@ -4363,6 +4389,142 @@
     {
       "name": "super_resolution",
       "value": "视频超分辨率"
+    },
+    {
+      "name": "player_controls_layout",
+      "value": "播放页布局"
+    },
+    {
+      "name": "player_controls_orientation",
+      "value": "预览方向"
+    },
+    {
+      "name": "player_controls_portrait",
+      "value": "竖屏"
+    },
+    {
+      "name": "player_controls_landscape",
+      "value": "横屏"
+    },
+    {
+      "name": "player_controls_preview_title",
+      "value": "示例视频"
+    },
+    {
+      "name": "player_controls_top",
+      "value": "顶栏"
+    },
+    {
+      "name": "player_controls_bottom",
+      "value": "底栏"
+    },
+    {
+      "name": "player_controls_side",
+      "value": "侧边工具栏"
+    },
+    {
+      "name": "player_controls_side_position",
+      "value": "工具栏位置"
+    },
+    {
+      "name": "player_controls_side_auto",
+      "value": "跟随握持"
+    },
+    {
+      "name": "player_controls_side_left",
+      "value": "固定左侧"
+    },
+    {
+      "name": "player_controls_side_right",
+      "value": "固定右侧"
+    },
+    {
+      "name": "player_controls_more",
+      "value": "更多"
+    },
+    {
+      "name": "player_controls_move_to_more",
+      "value": "移入更多"
+    },
+    {
+      "name": "player_controls_pin_to_bar",
+      "value": "移回栏上"
+    },
+    {
+      "name": "player_controls_move_up",
+      "value": "上移"
+    },
+    {
+      "name": "player_controls_move_down",
+      "value": "下移"
+    },
+    {
+      "name": "player_controls_copy_to_portrait",
+      "value": "复制到竖屏"
+    },
+    {
+      "name": "player_controls_copy_to_landscape",
+      "value": "复制到横屏"
+    },
+    {
+      "name": "player_controls_restore_default",
+      "value": "恢复默认"
+    },
+    {
+      "name": "player_controls_overflow_tip",
+      "value": "空间不足时，按钮会自动收进「更多」。"
+    },
+    {
+      "name": "player_controls_save_failed",
+      "value": "播放页布局保存失败，请重试。"
+    },
+    {
+      "name": "player_control_pip",
+      "value": "画中画"
+    },
+    {
+      "name": "player_control_subtitles",
+      "value": "字幕"
+    },
+    {
+      "name": "player_control_audio_track",
+      "value": "音轨"
+    },
+    {
+      "name": "player_control_chapters",
+      "value": "章节"
+    },
+    {
+      "name": "player_control_aspect",
+      "value": "画面比例"
+    },
+    {
+      "name": "player_control_rotation_lock",
+      "value": "旋转锁定"
+    },
+    {
+      "name": "player_control_play_pause",
+      "value": "播放／暂停"
+    },
+    {
+      "name": "player_control_cast",
+      "value": "投播"
+    },
+    {
+      "name": "player_control_rotate",
+      "value": "全屏／旋转"
+    },
+    {
+      "name": "player_control_screenshot",
+      "value": "截图"
+    },
+    {
+      "name": "player_control_lock_screen",
+      "value": "锁屏"
+    },
+    {
+      "name": "player_control_live",
+      "value": "直播"
     }
   ]
 }

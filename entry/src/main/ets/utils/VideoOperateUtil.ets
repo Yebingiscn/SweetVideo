@@ -240,6 +240,7 @@ export default class VideoOperateUtil {
     Setting.gripPostureEnabled = valueMap['gripPostureEnabled'] as boolean
     Setting.recentPlay = valueMap['recentPlay'] as boolean
     Setting.showToast = valueMap['showToast'] as boolean
+    Setting.playerControlsLayout = Preferences.getPlayerControlsLayout(context)
     Setting.defaultPlayerEngine = valueMap['defaultPlayerEngine'] as string
     Setting.shortVideoMode = valueMap['shortVideoMode'] as boolean
     Setting.subtitleSize = valueMap['subtitleSize'] as string
@@ -703,7 +704,7 @@ export default class VideoOperateUtil {
   }
 
   static resolvePlayerType(metadata: VideoMetadata, reverse: boolean = false) {
-    if (BluRayDirectory.isEntry(metadata.uri) || VideoInfoUtil.isMxf(metadata) ||
+    if (BluRayDirectory.isEntry(metadata.uri) || VideoInfoUtil.isMxf(metadata) || IsoFileUtil.isNetworkImage(metadata.uri) ||
       IsoFileUtil.isSacdImage(metadata.uri, metadata.format)) {
       return PlayerEngine.MPV_PLAYER
     }

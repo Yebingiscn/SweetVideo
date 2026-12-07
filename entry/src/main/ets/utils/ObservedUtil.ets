@@ -3,7 +3,7 @@ import { CoverLayoutMode, ListDisplayMode } from '../common/enum/DisplayMode'
 import { MpvDecodingMethod, MpvGpuApi } from '../controller/MpvController/MpvTypes'
 import { UIUtils } from '@kit.ArkUI'
 import { SubtitlePreferredLanguage } from '../common/enum/SubtitleLanguage'
-import { PrivacyAuthMode } from '../common/enum/PrivacyAuthMode'
+import { PLAYER_CONTROLS_LAYOUT_VERSION, PlayerControlsLayoutConfig } from './PlayerControlsLayout'
 
 class SettingUtil {
   public backgroundImageSrc: string = ''
@@ -23,6 +23,7 @@ class SettingUtil {
   public gripPostureEnabled: boolean = true
   public recentPlay: boolean = true
   public showToast: boolean = true
+  public playerControlsLayout: PlayerControlsLayoutConfig = { version: PLAYER_CONTROLS_LAYOUT_VERSION }
   public defaultPlayerEngine: string = '系统播放器'
   public shortVideoMode: boolean = false
   public subtitleSize: string = '22'
@@ -73,7 +74,6 @@ class SettingUtil {
   public maxListLine: number = 5
   public defaultDensityEnabled: boolean = true
   public seekSensitivity: number = 0
-  public privacyAuthMode: PrivacyAuthMode = PrivacyAuthMode.FACE
 }
 
 class SafeHeightUtil {

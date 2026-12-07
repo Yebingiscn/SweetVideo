@@ -87,7 +87,13 @@ import PlaybackExitCoordinator from '../../utils/PlaybackExitCoordinator'
 import { salmonLogger } from 'salmonlogger'
 import { AISubtitleComponent } from '../../component/PlayerComponent/AIAsrComponent'
 import AVSessionUtil from '../../utils/AVSessionUtil'
-import { SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
+import { deviceInfo, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
+import {
+  PlayerControlsProfile,
+  PlayerControlsSide,
+  ResolvedPlayerControlsLayout,
+  resolvePlayerControlsLayout
+} from '../../utils/PlayerControlsLayout'
 import { MediaSmartGestureSession } from '../../utils/MediaSmartGestureUtil'
 import { motion } from '@kit.MultimodalAwarenessKit'
 import IntellectualGripPostureUtil from '../../utils/IntellectualGripPostureUtil'
@@ -408,6 +414,36 @@ export struct VideoPlayer {
   private playerMonitorVersion: number = 0
   private subtitleSelectedMonitorCallback: ((mon: IMonitor) => void) | undefined = undefined
   private danmakuMediaMonitorCallback: ((mon: IMonitor) => void) | undefined = undefined
+
+  @Computed
+  get customControlsProfile(): PlayerControlsProfile | undefined {
+    if (HiCar.enabled || this.foldHoverPlayback || !['phone', 'tablet'].includes(deviceInfo.deviceType)) {
+      return undefined
+    }
+    return WindowUtil.isPortrait(this.player.screenWidth, this.player.screenHeight) ?
+      Setting.playerControlsLayout.portrait : Setting.playerControlsLayout.landscape
+  }
+
+  @Computed
+  get customControlsLayout(): ResolvedPlayerControlsLayout | undefined {
+    const profile = this.customControlsProfile
+    if (!profile) {
+      return undefined
+    }
+    return resolvePlayerControlsLayout(profile, this.player.screenWidth, this.player.screenHeight, {
+      videoTrack: this.player.videoTracks.tracks.length > 1,
+      chapters: this.player.hasChapterSupport() && this.player.chapterList.length > 0,
+      aspect: this.player.screenWidth > this.player.screenHeight && VideoInfoUtil.hasVideoTrack(this.player.nowPlaying)
+    })
+  }
+
+  private get sideControlsOnLeft(): boolean {
+    const position = this.customControlsProfile?.side
+    if (position === PlayerControlsSide.LEFT || position === PlayerControlsSide.RIGHT) {
+      return position === PlayerControlsSide.LEFT
+    }
+    return IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)
+  }
 
   private get playlistTitleOverride(): string | undefined {
     const renamed = this.renamedPlayingVideo
@@ -752,8 +788,11 @@ export struct VideoPlayer {
 
             if ((this.player.showControl || this.foldHoverPlayback) && !HiCar.enabled) {
               LockVideoBarBuilder(UIUtils.makeBinding<PlayerControllerInterface>(() => this.player),
-                UIUtils.makeBinding<boolean>(() => IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)),
-                UIUtils.makeBinding<boolean>(() => this.foldHoverPlayback), () => {
+                UIUtils.makeBinding<boolean>(() => this.sideControlsOnLeft),
+                UIUtils.makeBinding<boolean>(() => this.foldHoverPlayback),
+                UIUtils.makeBinding<boolean>(() => this.customControlsProfile === undefined ||
+                  (this.customControlsProfile.showScreenshot && VideoInfoUtil.hasVideoTrack(this.player.nowPlaying))),
+                UIUtils.makeBinding<boolean>(() => this.customControlsProfile?.showLock ?? true), () => {
                   this.player.isLock = !this.player.isLock
                   this.player.showControl = true
                 }, () => this.captureCurrentFrame())
@@ -1053,6 +1092,7 @@ export struct VideoPlayer {
   VideoTop() {
     VideoTopComponent({
       player: this.player,
+      controlsLayout: this.customControlsLayout?.top,
       titleOverride: this.playlistTitleOverride,
       onControlsOverlay: (name: string, visible: boolean) => this.onKeyboardOverlay(name, visible),
       keyboardSubtitleMenuVisible: this.keyboardSubtitleMenuVisible,
@@ -1107,6 +1147,8 @@ export struct VideoPlayer {
   VideoSlider() {
     VideoSliderComponent({
       player: this.player,
+      showLiveStatus: this.customControlsProfile !== undefined && this.player.nowPlaying?.is_iptv_live === true &&
+        !(this.player.nowPlaying.time > 0),
       danmaku: this.danmaku,
       markers: playbackPolicyMarkers(this.playbackSession.policy),
       onSliderChange: (value: number, mode?: SliderChangeMode) => {
@@ -1145,6 +1187,7 @@ export struct VideoPlayer {
   VideoButtons() {
     VideoButtonsComponent({
       player: this.player,
+      controlsLayout: this.customControlsLayout?.bottom,
       onControlsOverlay: (name: string, visible: boolean) => this.onKeyboardOverlay(name, visible),
       AVCastPickerBuilderBridge: this.AVCastPickerBuilderBridge,
       videoSettingBuilder: () => {
@@ -1813,7 +1856,9 @@ export struct VideoPlayer {
       salmonLogger.addLog(TAG, '[Lifecycle] Ability returned to foreground; restoring playback policy', false)
       if (this.backgroundViewport.restore(this.player)) {
         salmonLogger.addLog(TAG, `[Viewport] foreground: scale=${this.player.scaleFactor}, ` +
-          `offset=${this.player.translateX},${this.player.translateY}, aspect=${this.player.selectedText}`, false)
+          `offset=${this.player.translateX},${this.player.translateY}, aspect=${this.player.selectedText}, ` +
+          `size=${this.player.screenWidth}x${this.player.screenHeight}, rotationLocked=${this.player.rotationLocked}`,
+          false)
       }
       if (PiPWindowUtil.pipOpenState) {
         PiPWindowUtil.stopPip().then(() => {
@@ -2050,8 +2095,14 @@ export struct VideoPlayer {
     // 等窗口确认切换完成后再放行引擎的智能横屏。
     player.rotationLocked = true
     try {
-      await targetWindow.setPreferredOrientation(wasLocked ?
-        window.Orientation.AUTO_ROTATION_RESTRICTED : window.Orientation.LOCKED)
+      let orientation: window.Orientation = window.Orientation.AUTO_ROTATION_RESTRICTED
+      if (!wasLocked) {
+        // LOCKED can inherit another app's orientation when switching tasks.
+        const rect = targetWindow.getWindowProperties().windowRect
+        orientation = WindowUtil.getFixedOrientation(rect.width, rect.height)
+      }
+      await targetWindow.setPreferredOrientation(orientation)
+      salmonLogger.addLog(TAG, `[Viewport] rotation lock=${!wasLocked}, orientation=${orientation}`, false)
     } catch (error) {
       player.rotationLocked = wasLocked
       salmonLogger.addLog(TAG, `切换旋转锁定失败：${error}`, true)
@@ -2135,6 +2186,10 @@ export struct VideoPlayer {
     if (targetEngine === PlayerEngine.AV_PLAYER &&
       IsoFileUtil.isSacdImage(this.player.nowPlaying?.uri ?? '', this.player.nowPlaying?.format)) {
       ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.sacd_mpv_required').id))
+      return
+    }
+    if (targetEngine === PlayerEngine.AV_PLAYER && IsoFileUtil.isNetworkImage(this.player.nowPlaying?.uri ?? '')) {
+      ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.network_iso_mpv_required').id))
       return
     }
     if (targetEngine === PlayerEngine.AV_PLAYER && BluRayDirectory.isEntry(this.player.nowPlaying?.uri ?? '')) {

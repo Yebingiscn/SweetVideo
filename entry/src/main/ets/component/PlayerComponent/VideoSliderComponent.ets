@@ -13,6 +13,7 @@ import { playbackChapterMarkers } from './PlaybackRangeMarkers'
 export struct VideoSliderComponent {
   @Require @Param player: PlayerControllerInterface
   @Param markers: PlaybackProgressMarker[] = []
+  @Param showLiveStatus: boolean = false
   @Param danmaku: DanmakuSession | undefined = undefined
   @Local sliderWidth: number = 0
 
@@ -74,10 +75,17 @@ export struct VideoSliderComponent {
     } else {
     Column() {
       Row() {
-        AnimatedPlaybackTimeBuilder({
-          playTime: this.player.playTime,
-          totalTime: this.player.nowPlaying?.time || 0
-        })
+        if (this.showLiveStatus) {
+          Text($r('app.string.player_control_live'))
+            .fontWeight(FontWeight.Bold)
+            .fontSize(16)
+            .fontColor($r('sys.color.white'))
+        } else {
+          AnimatedPlaybackTimeBuilder({
+            playTime: this.player.playTime,
+            totalTime: this.player.nowPlaying?.time || 0
+          })
+        }
 
         Text(this.player.isMpvPlayer() ? $r('app.string.MPV_Player') : $r('app.string.AV_PLAYER'))
           .fontWeight(FontWeight.Medium)
@@ -126,14 +134,28 @@ export struct VideoSliderComponent {
 
         Blank() // 将剩余时间推至右侧
 
-        Text('-')
-          .fontWeight(FontWeight.Medium)
-          .fontSize(16)
-          .fontColor($r('sys.color.white'))
-          .opacity(0.9)
-          .textShadow({ color: Color.Black, type: ShadowType.BLUR, radius: 4 })
-        if (this.showHours()) {
-          Text(Math.floor(this.remainSec() / 3600).toString().padStart(2, '0'))
+        if (!this.showLiveStatus) {
+          Text('-')
+            .fontWeight(FontWeight.Medium)
+            .fontSize(16)
+            .fontColor($r('sys.color.white'))
+            .opacity(0.9)
+            .textShadow({ color: Color.Black, type: ShadowType.BLUR, radius: 4 })
+          if (this.showHours()) {
+            Text(Math.floor(this.remainSec() / 3600).toString().padStart(2, '0'))
+              .fontWeight(FontWeight.Medium)
+              .fontSize(16)
+              .fontColor($r('sys.color.white'))
+              .opacity(0.9)
+              .textShadow({ color: Color.Black, type: ShadowType.BLUR, radius: 4 })
+              .contentTransition({ flipDirection: FlipDirection.DOWN, enableBlur: true })
+            Text(':')
+              .fontWeight(FontWeight.Medium)
+              .fontSize(16)
+              .fontColor($r('sys.color.white'))
+              .opacity(0.9)
+          }
+          Text(Math.floor((this.remainSec() % 3600) / 60).toString().padStart(2, '0'))
             .fontWeight(FontWeight.Medium)
             .fontSize(16)
             .fontColor($r('sys.color.white'))
@@ -145,40 +167,30 @@ export struct VideoSliderComponent {
             .fontSize(16)
             .fontColor($r('sys.color.white'))
             .opacity(0.9)
+          Text((this.remainSec() % 60).toString().padStart(2, '0'))
+            .fontWeight(FontWeight.Medium)
+            .fontSize(16)
+            .fontColor($r('sys.color.white'))
+            .textAlign(TextAlign.End)
+            .opacity(0.9)
+            .textShadow({ color: Color.Black, type: ShadowType.BLUR, radius: 4 })
+            .contentTransition({ flipDirection: FlipDirection.DOWN, enableBlur: true })
         }
-        Text(Math.floor((this.remainSec() % 3600) / 60).toString().padStart(2, '0'))
-          .fontWeight(FontWeight.Medium)
-          .fontSize(16)
-          .fontColor($r('sys.color.white'))
-          .opacity(0.9)
-          .textShadow({ color: Color.Black, type: ShadowType.BLUR, radius: 4 })
-          .contentTransition({ flipDirection: FlipDirection.DOWN, enableBlur: true })
-        Text(':')
-          .fontWeight(FontWeight.Medium)
-          .fontSize(16)
-          .fontColor($r('sys.color.white'))
-          .opacity(0.9)
-        Text((this.remainSec() % 60).toString().padStart(2, '0'))
-          .fontWeight(FontWeight.Medium)
-          .fontSize(16)
-          .fontColor($r('sys.color.white'))
-          .textAlign(TextAlign.End)
-          .opacity(0.9)
-          .textShadow({ color: Color.Black, type: ShadowType.BLUR, radius: 4 })
-          .contentTransition({ flipDirection: FlipDirection.DOWN, enableBlur: true })
       }
       .width('100%')
       .height('auto')
 
-      PlaybackProgressSliderBuilder({
-        playTime: this.player.playTime,
-        totalTime: this.player.nowPlaying?.time || 0,
-        onSliderChange: (value: number, mode?: SliderChangeMode) => this.onSliderChange(value, mode),
-        markers: this.markers.concat(playbackChapterMarkers(this.player.chapterList)),
-        danmakuHeatmapPath: this.danmakuHeatmapPath,
-        onSliderWidthChange: (width: number) => this.updateSliderWidth(width),
-        onSliderTouch: (event: TouchEvent) => this.onSliderTouch(event)
-      })
+      if (!this.showLiveStatus) {
+        PlaybackProgressSliderBuilder({
+          playTime: this.player.playTime,
+          totalTime: this.player.nowPlaying?.time || 0,
+          onSliderChange: (value: number, mode?: SliderChangeMode) => this.onSliderChange(value, mode),
+          markers: this.markers.concat(playbackChapterMarkers(this.player.chapterList)),
+          danmakuHeatmapPath: this.danmakuHeatmapPath,
+          onSliderWidthChange: (width: number) => this.updateSliderWidth(width),
+          onSliderTouch: (event: TouchEvent) => this.onSliderTouch(event)
+        })
+      }
     }
     .height('auto')
     .width('90%')

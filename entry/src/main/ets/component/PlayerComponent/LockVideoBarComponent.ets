@@ -5,34 +5,39 @@ import { XAnimation } from '../../utils/AnimationUtil'
 
 @Builder
 export function LockVideoBarBuilder(player: Binding<PlayerControllerInterface>, buttonsOnLeft: Binding<boolean>,
-  foldHoverPlayback: Binding<boolean>, onLockClick: () => void, onCaptureScreen: () => void) {
+  foldHoverPlayback: Binding<boolean>, showScreenshot: Binding<boolean>, showLock: Binding<boolean>,
+  onLockClick: () => void, onCaptureScreen: () => void) {
   Column({ space: 12 }) {
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph($r('sys.symbol.camera'))
-        .fontSize(27)
-        .fontColor([$r('app.color.main_color')])
-        .opacity(0.8)
+    if (showScreenshot.value) {
+      Button({ type: ButtonType.Circle, stateEffect: false }) {
+        SymbolGlyph($r('sys.symbol.camera'))
+          .fontSize(27)
+          .fontColor([$r('app.color.main_color')])
+          .opacity(0.8)
+      }
+      .attributeModifier(new ButtonFancyModifier(40, 40))
+      .backgroundColor(Color.Transparent)
+      .onClick(() => {
+        onCaptureScreen()
+      })
     }
-    .attributeModifier(new ButtonFancyModifier(40, 40))
-    .backgroundColor(Color.Transparent)
-    .onClick(() => {
-      onCaptureScreen()
-    })
 
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph(player.value.isLock ? $r('sys.symbol.lock_fill') : $r('sys.symbol.lock_open_fill'))
-        .fontWeight(FontWeight.Bold)
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor([$r('app.color.main_color')])
-        .opacity(0.8)
+    if (showLock.value || player.value.isLock) {
+      Button({ type: ButtonType.Circle, stateEffect: false }) {
+        SymbolGlyph(player.value.isLock ? $r('sys.symbol.lock_fill') : $r('sys.symbol.lock_open_fill'))
+          .fontWeight(FontWeight.Bold)
+          .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
+          .fontColor([$r('app.color.main_color')])
+          .opacity(0.8)
+      }
+      .attributeModifier(new ButtonFancyModifier(40, 40))
+      .backgroundColor(Color.Transparent)
+      .aspectRatio(1)
+      .margin({ top: showScreenshot.value ? 20 : 0 })
+      .onClick(() => {
+        onLockClick()
+      })
     }
-    .attributeModifier(new ButtonFancyModifier(40, 40))
-    .backgroundColor(Color.Transparent)
-    .aspectRatio(1)
-    .margin({ top: 20 })
-    .onClick(() => {
-      onLockClick()
-    })
   }
   .position({
     bottom: foldHoverPlayback.value ? '32%' : player.value.screenHeight / 2 - 40,

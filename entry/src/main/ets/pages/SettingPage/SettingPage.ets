@@ -121,7 +121,7 @@ export struct SettingsPage { //设置页
                   this.editPasswdDialogController.open()
                   return
                 }
-                const authMode = Setting.privacyAuthMode
+                const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
                 if (authMode === PrivacyAuthMode.PASSWORD) {
                   ToolsUtil.showToast(
                     ToolsUtil.getStringResource($r('app.string.privacy_enter_via_password').id))
@@ -154,7 +154,7 @@ export struct SettingsPage { //设置页
         ListItem() {
           SettingsClickItem({
             symbol: $r('sys.symbol.paintpalette'),
-            message: $r('app.string.settings_personalize'),
+            message: $r('app.string.personalize_title'),
             onPress: () => {
               this.pathStack.pushPathByName(NavigationAddress.PERSONALIZE_SETTING_PAGE, true)
             }

@@ -13,7 +13,7 @@ import { salmonLogger } from 'salmonlogger'
 import { GB, KB, MB } from '../common/Constants'
 import { PromptAction, uiMaterial, window } from '@kit.ArkUI'
 import { BackgroundColorMode } from '../common/enum/BackgroundColorMode'
-import NavigationAddress, { PlayerParams, ShortVideoParams } from '../common/NavigationCommon'
+import NavigationAddress, { PlayerEngine, PlayerParams, ShortVideoParams } from '../common/NavigationCommon'
 import Preferences from '../database/Preferences'
 import DataSyncUtil from './DataSyncUtil'
 import FileFolderUtil from './FileFolderUtil'
@@ -227,22 +227,25 @@ export default class ToolsUtil {
   // 点击视频跳转到播放器
   static async routerWhere(pathStack: NavPathStack, item: VideoMetadata, list: VideoMetadata[],
     reverse: boolean = false, skipHistory: boolean = false): Promise<void> {
-    DataSyncUtil.lastPlayVideoIndex = list.findIndex(i => i.date === item?.date)
     WindowUtil.setBarColor('#FFFFFF')
     const findResult = Preferences.findVideoByDate(PathUtils.appContext!, item.date)
     const latestItem = findResult[0] ?? item
     const folder_date = findResult[2]
     const playerType = VideoOperateUtil.resolvePlayerType(latestItem, reverse)
+    const playbackList = playerType === PlayerEngine.AV_PLAYER ?
+      list.filter(video => !IsoFileUtil.isNetworkImage(video.uri)) : list
+    DataSyncUtil.lastPlayVideoIndex = playbackList.findIndex(video => video.date === latestItem.date)
     if (!HiCar.enabled && Setting.shortVideoMode && !reverse && !BluRayDirectory.isEntry(latestItem.uri) &&
-      !VideoInfoUtil.isMxf(latestItem) && !IsoFileUtil.isSacdImage(latestItem.uri, latestItem.format)) {
+      !VideoInfoUtil.isMxf(latestItem) && !IsoFileUtil.isNetworkImage(latestItem.uri) &&
+      !IsoFileUtil.isSacdImage(latestItem.uri, latestItem.format)) {
       const latestList = list.map(video => video.date === latestItem.date ? latestItem : video)
-        .filter(video => !VideoInfoUtil.isMxf(video))
+        .filter(video => !VideoInfoUtil.isMxf(video) && !IsoFileUtil.isNetworkImage(video.uri))
       const initialIndex = Math.max(0, latestList.findIndex(video => video.date === latestItem.date))
       const shortVideoParams = new ShortVideoParams(latestList, initialIndex, skipHistory)
       pathStack.pushPathByName(NavigationAddress.SHORT_VIDEO, shortVideoParams, true)
       return
     }
-    const metadata_list = folder_date ? undefined : list
+    const metadata_list = folder_date ? undefined : playbackList
     const playerParams = new PlayerParams(latestItem, metadata_list, undefined, skipHistory, playerType, folder_date)
     pathStack.pushPathByName(NavigationAddress.VIDEO_PLAYER, playerParams, true)
   }
@@ -253,12 +256,13 @@ export default class ToolsUtil {
     const findResult = Preferences.findVideoByDate(PathUtils.appContext!, item.date)
     const latestItem = findResult[0] ?? item
     if (BluRayDirectory.isEntry(latestItem.uri) || VideoInfoUtil.isMxf(latestItem) ||
+      IsoFileUtil.isNetworkImage(latestItem.uri) ||
       IsoFileUtil.isSacdImage(latestItem.uri, latestItem.format)) {
       await ToolsUtil.routerWhere(pathStack, latestItem, list, true, skipHistory)
       return
     }
     const latestList = list.map(video => video.date === latestItem.date ? latestItem : video)
-      .filter(video => !VideoInfoUtil.isMxf(video))
+      .filter(video => !VideoInfoUtil.isMxf(video) && !IsoFileUtil.isNetworkImage(video.uri))
     const initialIndex = Math.max(0, latestList.findIndex(video => video.date === latestItem.date))
     WindowUtil.setBarColor('#FFFFFF')
     const shortVideoParams = new ShortVideoParams(latestList, initialIndex, skipHistory)
@@ -402,7 +406,7 @@ export default class ToolsUtil {
       return false
     }
     const trimmed = uri.trim()
-    return /^(https?|rtmps?|rtsp|rtp|udp|srt|hls|smb|webdav|ftp|sweetftp):\/\//i.test(trimmed) ||
+    return /^(https?|rtmps?|rtsp|rtp|udp|srt|hls|smb|webdav|ftp|ftpes|ftps|sweetftp):\/\//i.test(trimmed) ||
       /\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/.test(trimmed)
   }
 

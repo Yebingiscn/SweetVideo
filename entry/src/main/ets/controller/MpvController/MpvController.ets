@@ -241,6 +241,7 @@ export class MpvController implements PlayerControllerInterface {
   private smartRotationAllowed: boolean = true
   private landscapeVideo: boolean = false
   private engineSwitchHandler: PlayerEngineSwitchHandler | undefined = undefined
+  private networkImageConfigured: boolean = false
   private decoderVrrAllowed: boolean = true
   private decoderVrrUnsupported: boolean = false
 
@@ -349,7 +350,7 @@ export class MpvController implements PlayerControllerInterface {
     try {
       await Promise.all([
         PermissionUtil.activatePermission(item.uri),
-        this.smbPlayback.resolve(item.uri),
+        this.resolvePlaybackSource(item.uri, requestGeneration),
         this.prepareInitialSmartRotation()
       ])
       if (requestGeneration !== this.playRequestGeneration) {
@@ -472,7 +473,7 @@ export class MpvController implements PlayerControllerInterface {
     }
     this.activeHwdecMode = requiredMode
     this.transitionTo(MpvPlayerState.LOADING)
-    await this.smbPlayback.resolve(url!)
+    await this.resolvePlaybackSource(url!, requestGeneration)
     if (requestGeneration !== this.playRequestGeneration) {
       return
     }
@@ -1260,7 +1261,7 @@ export class MpvController implements PlayerControllerInterface {
       this.surfaceId = xComponentController.getXComponentSurfaceId()
       await Promise.all([
         PermissionUtil.activatePermission(uri),
-        this.smbPlayback.resolve(uri),
+        this.resolvePlaybackSource(uri, requestGeneration),
         this.prepareInitialSmartRotation()
       ])
       if (requestGeneration !== this.playRequestGeneration) {
@@ -1510,7 +1511,29 @@ export class MpvController implements PlayerControllerInterface {
     mpvSetOsdLevel(this.debugInfoVisible ? 3 : 0)
   }
 
+  private async resolvePlaybackSource(url: string, generation: number): Promise<void> {
+    await this.smbPlayback.resolve(url)
+    const item = this.nowPlaying
+    if (generation === this.playRequestGeneration && item?.uri === url && IsoFileUtil.isNetworkImage(url)) {
+      item.has_video_track = !this.smbPlayback.isNetworkSacd(url)
+    }
+  }
+
   private preparePlayUrl(url: string): string {
+    const networkImage = IsoFileUtil.isNetworkImage(url) && !this.smbPlayback.isNetworkSacd(url) ?
+      this.smbPlayback.current(url) : ''
+    if (networkImage || this.networkImageConfigured) {
+      const imageOption = mpvCommand(this.mpvHandle,
+        ['set', 'options/network-disc-image', networkImage]) as MpvCommandResult
+      if (!imageOption?.success) {
+        throw new Error(ToolsUtil.getStringResource($r('app.string.network_iso_core_required').id))
+      }
+      this.networkImageConfigured = !!networkImage
+    }
+    if (networkImage) {
+      mpvSetBlurayNetworkRoot(this.mpvHandle, '')
+      return 'network-disc://longest'
+    }
     if (BluRayDirectory.isRemoteEntry(url)) {
       const disc = this.smbPlayback.discSession(url)
       if (!mpvSetBlurayNetworkRoot(this.mpvHandle, disc.streamRoot)) {
@@ -1749,8 +1772,14 @@ export class MpvController implements PlayerControllerInterface {
       })
     }
     this.detectAndUpdateHdrType()
+    const video = this.nowPlaying
     await Promise.all([
-      this.videoTracks.refresh().catch(() => salmonLogger.addLog(TAG, '获取视频轨道失败', true)),
+      this.videoTracks.refresh().then(() => {
+        if (this.networkImageConfigured && video && this.nowPlaying === video &&
+          generation === this.postLoadTaskGeneration && this.engineAdapter.isMediaLoaded()) {
+          video.has_video_track = this.videoTracks.tracks.length > 0
+        }
+      }).catch(() => salmonLogger.addLog(TAG, '获取视频轨道失败', true)),
       this.audioController.getAudioTrackList(),
       this.subtitleController.getSubtitleTrackList()
     ])
@@ -2568,6 +2597,7 @@ export class MpvController implements PlayerControllerInterface {
   // 清理MPV实例
   private cleanupMpvInstance(): void {
     this.playbackResolution = ''
+    this.networkImageConfigured = false
     this.cancelSmartRotationTimer()
     this.pendingCompletionRequestId = 0
     // 先发布空 generation，让 VO 放弃旧 EGLSurface，再销毁 mpv/ArkUI Surface。

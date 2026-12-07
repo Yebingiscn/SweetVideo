@@ -1,4 +1,5 @@
 import BluRayDirectory from '../../utils/BluRayDirectory'
+import IsoFileUtil from '../../utils/IsoFileUtil'
 import ImageStorage from '../../utils/ImageStorage'
 import { smbClose, SmbEntry } from 'libmpvnative.so'
 import { fileIo as fs } from '@kit.CoreFileKit'
@@ -15,10 +16,14 @@ import RecentPlayUtil from '../../utils/RecentPlayUtil'
 import SmbUtil from '../../utils/SmbUtil'
 import ToolsUtil from '../../utils/ToolsUtil'
 import VideoInfoUtil from '../../utils/VideoInfoUtil'
-import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit.UIDesignKit'
-import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
+import { HdsNavDestination, HideMode } from '@kit.UIDesignKit'
+import { uiMaterial } from '@kit.ArkUI'
 import { SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
 import { MaterialCapability } from '../../common/MaterialCapability'
+import {
+  LIBRARY_CARD_RADIUS, LIBRARY_LIST_GAP, LIBRARY_PAGE_GUTTER, LibraryEmptyState, LibraryLoadingState,
+  NetworkDirectoryBar, NetworkItemText, NetworkServerRow, libraryCardBackground, networkLibraryTitleBar
+} from '../../component/common/LibraryPageComponents'
 
 interface SmbEntryView {
   entry: SmbEntry
@@ -51,6 +56,7 @@ export struct SmbPage {
   private requestVersion: number = 0
   private pendingDelete: SmbServer | undefined = undefined
   private scroller: Scroller = new Scroller()
+  private directoryScroller: Scroller = new Scroller()
   private dialog: CustomDialogController = new CustomDialogController({
     builder: SmbServerDialog({ onSaved: () => this.reloadServers() }),
     cornerRadius: 20,
@@ -106,19 +112,17 @@ export struct SmbPage {
     .aspectRatio($$.list || Setting.listDisplayMode === ListDisplayMode.GRID_DISPLAY ? 16 / 9 :
       (this.coverRatios[$$.entry.name] ?? 16 / 9))
     .backgroundColor($r('app.color.list_item_background'))
-    .borderRadius(12)
+    .borderRadius(LIBRARY_CARD_RADIUS)
     .clip(true)
   }
 
   @Builder
   EntryText($$: SmbEntryView) {
-    Column({ space: 6 }) {
-      Text($$.entry.name).fontSize(16).fontColor($r('app.color.text_color'))
-        .maxLines(Setting.listDisplayMode === ListDisplayMode.GRID_DISPLAY ? 1 : 3)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-      Text($$.entry.directory ? $r('app.string.folder') : ToolsUtil.formatFileSize($$.entry.size))
-        .fontSize(13).fontColor($r('app.color.text_color')).opacity(0.6)
-    }.alignItems(HorizontalAlign.Start).width('100%')
+    NetworkItemText({
+      title: $$.entry.name,
+      detail: $$.entry.directory ? $r('app.string.folder') : ToolsUtil.formatFileSize($$.entry.size),
+      maxLines: Setting.listDisplayMode === ListDisplayMode.GRID_DISPLAY ? 1 : 3
+    })
   }
 
   @Builder
@@ -129,15 +133,18 @@ export struct SmbPage {
         Column() {
           this.EntryText({ entry: $$.entry, list: $$.list })
         }.layoutWeight(1)
-      }.width('100%').padding(10).borderRadius(12)
-      .backgroundColor($r('app.color.list_item_background'))
+      }.width('100%').padding(10).borderRadius(LIBRARY_CARD_RADIUS)
+      .backgroundColor(libraryCardBackground())
+      .backdropBlur(Setting.listItemBackgroundBlur ? 150 : 0)
     } else {
       Column({ space: 8 }) {
         this.EntryCover({ entry: $$.entry, list: false })
         Column() {
           this.EntryText({ entry: $$.entry, list: $$.list })
         }.padding({ left: 8, right: 8, bottom: 10 })
-      }.width('100%').borderRadius(12).backgroundColor($r('app.color.list_item_background'))
+      }.width('100%').borderRadius(LIBRARY_CARD_RADIUS)
+      .backgroundColor(libraryCardBackground(true))
+      .backdropBlur(Setting.listItemBackgroundBlur ? 150 : 0)
     }
   }
 
@@ -152,42 +159,47 @@ export struct SmbPage {
     }
   }
 
+  @Computed
+  get hasItems(): boolean {
+    return this.server ? this.entries.length > 0 : this.servers.length > 0
+  }
+
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   build() {
     HdsNavDestination() {
       Column({ space: 12 }) {
         if (this.server) {
-          Row({ space: 12 }) {
-            Button(this.folder ? $r('app.string.go_up') : $r('app.string.server'))
-              .onClick(() => this.back())
-              .enabled(!this.loading)
-            Text(`${this.server.name} / ${this.server.share}${this.folder ? '/' + this.folder : ''}`)
-              .fontSize(14)
-              .fontColor($r('app.color.text_color'))
-              .layoutWeight(1)
-              .maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-            Button($r('app.string.refresh'))
-              .onClick(() => this.browse(this.server!, this.folder))
-              .enabled(!this.loading)
-          }.width('100%').padding({ left: 16, right: 16 })
-
-          if (this.discIndexPath !== undefined) {
-            Button($r('app.string.play_bluray')).onClick(() => this.playDisc()).enabled(!this.loading)
+          NetworkDirectoryBar({
+            connection: this.server.name,
+            rootTitle: this.server.share,
+            path: this.folder,
+            loading: this.loading,
+            scroller: this.directoryScroller,
+            onOpenConnections: () => this.openConnections(),
+            onOpenFolder: (path: string) => this.browse(this.server!, path),
+            onPlayDisc: this.discIndexPath !== undefined ? () => this.playDisc() : undefined
+          })
+        }
+        if (this.loading && this.hasItems) {
+          LoadingProgress().width(24).height(24).color($r('app.color.main_color'))
+        }
+        if (this.error && this.hasItems) {
+          Text(this.error)
+            .fontSize(14)
+            .fontColor($r('app.color.text_color'))
+            .width('100%')
+            .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
+        }
+        if (!this.hasItems) {
+          if (this.loading) {
+            LibraryLoadingState()
+          } else {
+            LibraryEmptyState({
+              title: this.error || (this.server ? $r('app.string.no_playable_files') :
+                $r('app.string.smb_empty_title')),
+              description: this.server || this.error ? undefined : $r('app.string.smb_empty_desc')
+            })
           }
-        }
-        if (this.error) {
-          Text(this.error).fontSize(14).fontColor($r('app.color.text_color')).padding(16).width('100%')
-        }
-        if (this.loading) {
-          LoadingProgress().width(32).height(32)
-        }
-        if (!this.server && this.servers.length === 0) {
-          Column({ space: 12 }) {
-            Text($r('app.string.smb_empty_title')).fontSize(18).fontColor($r('app.color.text_color'))
-            Text($r('app.string.smb_empty_desc'))
-              .fontSize(14).fontColor($r('app.color.text_color')).opacity(0.6).textAlign(TextAlign.Center)
-          }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center).padding(24)
         } else if (this.server && Setting.listDisplayMode !== ListDisplayMode.LIST_DISPLAY) {
           WaterFlow({ scroller: this.scroller, layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW }) {
             Repeat<SmbEntry>(this.entries).each((item: RepeatItem<SmbEntry>) => {
@@ -201,36 +213,26 @@ export struct SmbPage {
               .virtualScroll()
           }
           .columnsTemplate('1fr '.repeat(this.columns()).trim())
-          .columnsGap(16)
-          .rowsGap(16)
-          .padding({ left: 16, right: 16 })
+          .columnsGap(LIBRARY_PAGE_GUTTER)
+          .rowsGap(LIBRARY_PAGE_GUTTER)
+          .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
           .contentEndOffset(SafeHeight.bottomSafeHeight)
           .width('100%')
           .height('100%')
           .layoutWeight(1)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
           .scrollBar(BarState.Off)
-
-          if (!this.loading && this.entries.length === 0) {
-            Text($r('app.string.no_playable_files')).fontColor($r('app.color.text_color')).padding(24)
-          }
         } else {
-          List({ scroller: this.scroller, space: 10 }) {
+          List({ scroller: this.scroller, space: LIBRARY_LIST_GAP }) {
             if (!this.server) {
               Repeat<SmbServer>(this.servers)
                 .each((item: RepeatItem<SmbServer>) => {
                   ListItem() {
-                    Row({ space: 14 }) {
-                      SymbolGlyph($r('sys.symbol.folder')).fontSize(28).fontColor([$r('app.color.main_color')])
-                      Column({ space: 6 }) {
-                        Text(item.item.name).fontSize(17).fontColor($r('app.color.text_color'))
-                        Text(`${item.item.host} / ${item.item.share}`)
-                          .fontSize(13)
-                          .fontColor($r('app.color.text_color'))
-                          .opacity(0.6)
-                      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-
-                      Button($r('app.string.edit')).onClick(() => this.edit(item.item))
-                    }.padding(16).width('100%').backgroundColor($r('app.color.list_item_background')).borderRadius(16)
+                    NetworkServerRow({
+                      name: item.item.name,
+                      address: `${item.item.host} / ${item.item.share}`,
+                      onEdit: () => this.edit(item.item)
+                    })
                   }.onClick(() => this.browse(item.item, item.item.initialPath ?? '')).enabled(!this.loading)
                   .bindContextMenu(this.ServerMenu(item.item), ResponseType.LongPress, {
                     systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
@@ -255,11 +257,6 @@ export struct SmbPage {
                 })
                 .key((item: SmbEntry) => `${this.directoryVersion}/${this.server?.id}/${this.folder}/${item.name}`)
                 .virtualScroll()
-              if (!this.loading && this.entries.length === 0) {
-                ListItem() {
-                  Text($r('app.string.no_playable_files')).fontColor($r('app.color.text_color')).padding(24)
-                }
-              }
             }
           }
           .clip(false)
@@ -267,8 +264,10 @@ export struct SmbPage {
           .layoutWeight(1)
           .height('100%')
           .width('100%')
-          .padding({ left: 16, right: 16 })
+          .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
           .contentEndOffset(SafeHeight.bottomSafeHeight)
+          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .chainAnimation(true)
           .scrollBar(BarState.Off)
         }
       }.width('100%').height('100%').clip(false)
@@ -276,73 +275,8 @@ export struct SmbPage {
         this.contentWidth = Number(area.width)
       })
     }
-    .titleBar({
-      avoidLayoutSafeArea: true,
-      enableComponentSafeArea: true,
-      padding: { start: LengthMetrics.vp(5), end: LengthMetrics.vp(5) },
-      style: {
-        scrollEffectOpts: {
-          enableScrollEffect: true,
-          scrollEffectType: ScrollEffectType.IMMERSIVE_GRADIENT_BLUR,
-          blurEffectiveStartOffset: LengthMetrics.vp(0),
-          blurEffectiveEndOffset: LengthMetrics.vp(20)
-        },
-        systemMaterialEffect: {
-          materialType: hdsMaterial.MaterialType.ADAPTIVE,
-          materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
-        },
-        originalStyle: {
-          backgroundStyle: {
-            backgroundColor: $r('sys.color.ohos_id_color_background'),
-          },
-          contentStyle: {
-            titleStyle: {
-              mainTitleColor: $r('sys.color.font_primary'),
-              subTitleColor: $r('sys.color.font_secondary')
-            },
-            menuStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
-            },
-            backIconStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
-            }
-          }
-        },
-        scrollEffectStyle: {
-          backgroundStyle: {
-            backgroundColor: $r('sys.color.ohos_id_color_background_transparent'),
-          },
-          contentStyle: {
-            titleStyle: {
-              mainTitleColor: $r('sys.color.font_primary'),
-              subTitleColor: $r('sys.color.font_secondary')
-            },
-            menuStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
-            },
-            backIconStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
-            }
-          }
-        }
-      },
-      content: {
-        title: { mainTitle: 'SMB' }, menu: {
-          value: [{
-            content: {
-              label: $r('app.string.add_server'),
-              icon: $r('sys.symbol.plus'),
-              isEnabled: !this.loading,
-              action: () => this.edit()
-            }
-          }]
-        }
-      }
-    })
+    .titleBar(networkLibraryTitleBar('SMB', this.loading, () => this.edit(),
+      this.server ? () => this.browse(this.server!, this.folder) : undefined))
     .backgroundImage(
       Setting.backgroundDropBlur > 0 && Setting.backgroundBlurImageSrc.length > 0 ? Setting.backgroundBlurImageSrc :
         Setting.backgroundImageSrc, ImageRepeat.NoRepeat)
@@ -423,6 +357,7 @@ export struct SmbPage {
       if (version !== this.requestVersion) {
         return
       }
+      const hadItems = this.hasItems
       this.server = server
       this.stopThumbnails()
       this.thumbnailActive = true
@@ -434,8 +369,10 @@ export struct SmbPage {
       this.folder = folder
       this.allEntries = entries
       this.discIndexPath = BluRayDirectory.networkIndexPath(folder, entries)
-      this.entries = entries.filter((entry: SmbEntry) => entry.directory || SmbUtil.playable(entry.name))
-      this.scroller.scrollTo({ xOffset: 0, yOffset: 0 })
+      this.entries = entries.filter((entry: SmbEntry) => entry.directory || SmbUtil.playable(entry.name, true))
+      if (hadItems) {
+        this.scroller.scrollTo({ xOffset: 0, yOffset: 0 })
+      }
     } catch (error) {
       if (version === this.requestVersion) {
         this.error =
@@ -452,14 +389,18 @@ export struct SmbPage {
     if (this.server && this.folder) {
       const slash = this.folder.lastIndexOf('/')
       this.browse(this.server, slash < 0 ? '' : this.folder.substring(0, slash))
-    } else {
-      this.requestVersion++
-      this.stopThumbnails()
-      this.server = undefined
-      this.entries = []
-      this.error = ''
-      this.loading = false
+      return
     }
+    this.openConnections()
+  }
+
+  private openConnections(): void {
+    this.requestVersion++
+    this.stopThumbnails()
+    this.server = undefined
+    this.entries = []
+    this.error = ''
+    this.loading = false
   }
 
   private async metadata(entry: SmbEntry, candidates: SmbEntry[]): Promise<VideoMetadata> {
@@ -575,7 +516,7 @@ export struct SmbPage {
   }
 
   private thumbnailVisibility(entry: SmbEntry, visible: boolean): void {
-    if (entry.directory) {
+    if (entry.directory || IsoFileUtil.isIsoFile(entry.name)) {
       return
     }
     if (!visible) {

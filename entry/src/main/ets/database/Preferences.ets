@@ -21,9 +21,16 @@ import { PrivacyAuthMode } from '../common/enum/PrivacyAuthMode'
 import PrivacyFolderUtil, { PrivacyFolderState } from '../utils/PrivacyFolderUtil'
 import AICaptionSettings, { AICaptionSettingsValue } from '../utils/AICaptionSettings'
 import lazy ToolsUtil from '../utils/ToolsUtil'
+import {
+  decodePlayerControlsLayout,
+  normalizePlayerControlsLayout,
+  PlayerControlsLayoutConfig
+} from '../utils/PlayerControlsLayout'
 
 const DATA_BASE_NAME = 'sweet_video'
 const AUDIO_EFFECT_CONFIG_KEY = 'audio_effect_config'
+const PLAYER_CONTROLS_LAYOUT_KEY = 'player_controls_layout'
+const PRIVACY_AUTH_MODE_KEY = 'privacyAuthMode'
 const MAX_PREFERENCES_STRING_BYTES = 16 * 1024 * 1024
 
 export default class Preferences {
@@ -47,6 +54,30 @@ export default class Preferences {
         salmonLogger.addLog('Preferences', '刷新播放历史界面失败', true)
       }
     })
+  }
+
+  static getPlayerControlsLayout(context: Context): PlayerControlsLayoutConfig {
+    try {
+      const value = PreferencesUtil.getPreferencesValue(context, DATA_BASE_NAME, PLAYER_CONTROLS_LAYOUT_KEY, '', true)
+      return decodePlayerControlsLayout(typeof value === 'string' ? value : '')
+    } catch (_) {
+      return normalizePlayerControlsLayout()
+    }
+  }
+
+  static async savePlayerControlsLayout(context: Context, value: PlayerControlsLayoutConfig): Promise<void> {
+    const previous = PreferencesUtil.getPreferencesValue(context, DATA_BASE_NAME, PLAYER_CONTROLS_LAYOUT_KEY, '', true)
+    const encoded = JSON.stringify(normalizePlayerControlsLayout(value))
+    PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, PLAYER_CONTROLS_LAYOUT_KEY, encoded, true)
+    try {
+      await PreferencesUtil.flushPending(context, DATA_BASE_NAME)
+    } catch (_) {
+      const current = PreferencesUtil.getPreferencesValue(context, DATA_BASE_NAME, PLAYER_CONTROLS_LAYOUT_KEY, '', true)
+      if (current === encoded) {
+        PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, PLAYER_CONTROLS_LAYOUT_KEY, previous, true)
+      }
+      throw new Error('Player controls layout could not be saved')
+    }
   }
 
   static getHiCarLayout(context: Context): boolean {
@@ -429,13 +460,22 @@ export default class Preferences {
     PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, 'passwd', password)
   }
 
-  static getPrivacyAuthMode(context: Context) {
-    return PreferencesUtil.getPreferencesValue(context, DATA_BASE_NAME, 'privacyAuthMode',
-      PrivacyAuthMode.FACE) as PrivacyAuthMode
+  static getPrivacyAuthMode(context: Context): PrivacyAuthMode {
+    const mode = PreferencesUtil.getPreferencesValue(context, DATA_BASE_NAME, PRIVACY_AUTH_MODE_KEY,
+      PrivacyAuthMode.FACE)
+    return mode === PrivacyAuthMode.FINGERPRINT || mode === PrivacyAuthMode.PASSWORD ? mode : PrivacyAuthMode.FACE
   }
 
-  static savePrivacyAuthMode(context: Context, privacyAuthMode: PrivacyAuthMode) {
-    PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, 'privacyAuthMode', privacyAuthMode)
+  static savePrivacyAuthMode(context: Context, mode: PrivacyAuthMode): void {
+    const pref = PreferencesUtil.getPreferencesInstance(context, DATA_BASE_NAME)
+    const previousMode = pref.getSync(PRIVACY_AUTH_MODE_KEY, PrivacyAuthMode.FACE)
+    pref.putSync(PRIVACY_AUTH_MODE_KEY, mode)
+    try {
+      pref.flushSync()
+    } catch (_) {
+      pref.putSync(PRIVACY_AUTH_MODE_KEY, previousMode)
+      throw new Error('Privacy authentication mode could not be saved')
+    }
   }
 
   static saveOOBEVersion(context: Context, OOBEVersion: number) {

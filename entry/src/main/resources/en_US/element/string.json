@@ -69,28 +69,12 @@
       "value": "Could not save config. Please retry."
     },
     {
-      "value": "Aspect ratio",
-      "name": "hicar_aspect"
-    },
-    {
-      "value": "Audio tracks",
-      "name": "hicar_audio"
-    },
-    {
-      "value": "Chapters",
-      "name": "hicar_chapters"
-    },
-    {
       "value": "HiCar layout",
       "name": "hicar_layout"
     },
     {
       "value": "Automatically enabled when HiCar is connected. Turn on to preview larger controls on the left.",
       "name": "hicar_layout_tip"
-    },
-    {
-      "value": "More controls",
-      "name": "hicar_more_controls"
     },
     {
       "value": "Next",
@@ -111,14 +95,6 @@
     {
       "value": "Previous",
       "name": "hicar_previous"
-    },
-    {
-      "value": "Playback speed",
-      "name": "hicar_speed"
-    },
-    {
-      "value": "Subtitles",
-      "name": "hicar_subtitles"
     },
     {
       "name": "home_style",
@@ -593,10 +569,6 @@
       "value": "Appearance"
     },
     {
-      "name": "settings_personalize",
-      "value": "Personalization"
-    },
-    {
       "name": "settings_playback",
       "value": "Playback"
     },
@@ -607,6 +579,14 @@
     {
       "name": "settings_subtitle_style",
       "value": "Subtitle style"
+    },
+    {
+      "name": "subtitle_settings_group",
+      "value": "Subtitle type"
+    },
+    {
+      "name": "settings_regular_subtitles",
+      "value": "Regular subtitles"
     },
     {
       "name": "settings_harmony",
@@ -679,10 +659,6 @@
     {
       "name": "default_start_page_iptv",
       "value": "IPTV sources"
-    },
-    {
-      "name": "appearance_title",
-      "value": "Appearance"
     },
     {
       "name": "display_mode",
@@ -871,6 +847,10 @@
     {
       "name": "privacy_auth_mode_title",
       "value": "Entry Method"
+    },
+    {
+      "name": "privacy_auth_mode_save_failed",
+      "value": "Could not save the entry method. Try again."
     },
     {
       "name": "privacy_auth_mode_face",
@@ -2553,10 +2533,6 @@
       "value": "Line %d"
     },
     {
-      "name": "current_label",
-      "value": "Current"
-    },
-    {
       "name": "zero_channels",
       "value": "0 channels"
     },
@@ -4034,7 +4010,7 @@
     },
     {
       "name": "ftp_invalid_address",
-      "value": "Invalid FTP address or path. Use ftp://host:port/folder/ and encode special characters."
+      "value": "Invalid FTP address or path. Use ftp://, ftpes:// or ftps:// and encode special characters."
     },
     {
       "name": "ftp_invalid_credentials",
@@ -4146,7 +4122,7 @@
     },
     {
       "name": "ftp_address_placeholder",
-      "value": "ftp://192.168.1.10:21/videos/"
+      "value": "ftp://host/folder/"
     },
     {
       "name": "ftp_user_placeholder",
@@ -4154,7 +4130,7 @@
     },
     {
       "name": "ftp_hint",
-      "value": "Plain FTP does not encrypt credentials or files. Use a trusted network. Paths are relative to the login directory. MLSD listings and REST random access are required."
+      "value": "Paths are relative to the login directory. Browsing needs MLSD and seeking needs REST. Plain FTP is unencrypted."
     },
     {
       "name": "ftp_connect_success",
@@ -4165,8 +4141,40 @@
       "value": "FTP operation failed"
     },
     {
-      "name": "ftp_plain_only",
-      "value": "Only plain FTP is supported. FTPS and SFTP are not available yet."
+      "name": "sftp_unsupported",
+      "value": "SFTP is not supported yet."
+    },
+    {
+      "name": "ftp_mode_plain",
+      "value": "FTP (plain)"
+    },
+    {
+      "name": "ftp_mode_explicit",
+      "value": "FTPES (explicit TLS)"
+    },
+    {
+      "name": "ftp_mode_implicit",
+      "value": "FTPS (implicit TLS)"
+    },
+    {
+      "name": "ftp_ca_placeholder",
+      "value": "Custom CA certificate (PEM, optional)"
+    },
+    {
+      "name": "ftp_invalid_ca",
+      "value": "Enter a valid PEM CA certificate."
+    },
+    {
+      "name": "ftp_tls_unavailable",
+      "value": "FTPS is unavailable in this build."
+    },
+    {
+      "name": "ftp_tls_certificate",
+      "value": "Certificate verification failed. Check the hostname and trusted CA certificate."
+    },
+    {
+      "name": "ftp_tls_failed",
+      "value": "TLS negotiation failed. Check the TLS mode and port."
     },
     {
       "name": "audio_external_import",
@@ -4227,10 +4235,6 @@
     {
       "name": "audio_external_empty",
       "value": "The audio file is empty"
-    },
-    {
-      "name": "audio_external_save_failed",
-      "value": "Could not save external audio settings"
     },
     {
       "name": "privacy_recovery_scan",
@@ -4403,7 +4407,23 @@
     },
     {
       "name": "network_bluray_core_required",
-      "value": "This MPV core does not support network Blu-ray folders. Update the player core."
+      "value": "This MPV core does not support this network Blu-ray source. Update the player core."
+    },
+    {
+      "name": "network_iso_prepare_failed",
+      "value": "Could not read the network image. Check the connection and access permissions."
+    },
+    {
+      "name": "network_iso_mpv_required",
+      "value": "Network ISO images require the MPV player."
+    },
+    {
+      "name": "network_iso_core_required",
+      "value": "Update the MPV core to play Blu-ray and DVD images over the network."
+    },
+    {
+      "name": "webdav_iso_range_required",
+      "value": "The WebDAV server must support byte-range requests for ISO files."
     },
     {
       "name": "screenshot_processing",
@@ -4444,6 +4464,142 @@
     {
       "name": "super_resolution",
       "value": "Video super resolution"
+    },
+    {
+      "name": "player_controls_layout",
+      "value": "Playback layout"
+    },
+    {
+      "name": "player_controls_orientation",
+      "value": "Preview orientation"
+    },
+    {
+      "name": "player_controls_portrait",
+      "value": "Portrait"
+    },
+    {
+      "name": "player_controls_landscape",
+      "value": "Landscape"
+    },
+    {
+      "name": "player_controls_preview_title",
+      "value": "Sample video"
+    },
+    {
+      "name": "player_controls_top",
+      "value": "Top controls"
+    },
+    {
+      "name": "player_controls_bottom",
+      "value": "Bottom controls"
+    },
+    {
+      "name": "player_controls_side",
+      "value": "Side tools"
+    },
+    {
+      "name": "player_controls_side_position",
+      "value": "Toolbar position"
+    },
+    {
+      "name": "player_controls_side_auto",
+      "value": "Follow grip"
+    },
+    {
+      "name": "player_controls_side_left",
+      "value": "Fixed left"
+    },
+    {
+      "name": "player_controls_side_right",
+      "value": "Fixed right"
+    },
+    {
+      "name": "player_controls_more",
+      "value": "More"
+    },
+    {
+      "name": "player_controls_move_to_more",
+      "value": "Move to More"
+    },
+    {
+      "name": "player_controls_pin_to_bar",
+      "value": "Show on bar"
+    },
+    {
+      "name": "player_controls_move_up",
+      "value": "Move up"
+    },
+    {
+      "name": "player_controls_move_down",
+      "value": "Move down"
+    },
+    {
+      "name": "player_controls_copy_to_portrait",
+      "value": "Copy to portrait"
+    },
+    {
+      "name": "player_controls_copy_to_landscape",
+      "value": "Copy to landscape"
+    },
+    {
+      "name": "player_controls_restore_default",
+      "value": "Restore defaults"
+    },
+    {
+      "name": "player_controls_overflow_tip",
+      "value": "Buttons that do not fit go into More."
+    },
+    {
+      "name": "player_controls_save_failed",
+      "value": "Could not save the playback layout. Please try again."
+    },
+    {
+      "name": "player_control_pip",
+      "value": "Picture in picture"
+    },
+    {
+      "name": "player_control_subtitles",
+      "value": "Subtitles"
+    },
+    {
+      "name": "player_control_audio_track",
+      "value": "Audio tracks"
+    },
+    {
+      "name": "player_control_chapters",
+      "value": "Chapters"
+    },
+    {
+      "name": "player_control_aspect",
+      "value": "Aspect ratio"
+    },
+    {
+      "name": "player_control_rotation_lock",
+      "value": "Rotation lock"
+    },
+    {
+      "name": "player_control_play_pause",
+      "value": "Play / pause"
+    },
+    {
+      "name": "player_control_cast",
+      "value": "Cast"
+    },
+    {
+      "name": "player_control_rotate",
+      "value": "Full screen / rotate"
+    },
+    {
+      "name": "player_control_screenshot",
+      "value": "Screenshot"
+    },
+    {
+      "name": "player_control_lock_screen",
+      "value": "Lock controls"
+    },
+    {
+      "name": "player_control_live",
+      "value": "Live"
     }
   ]
 }

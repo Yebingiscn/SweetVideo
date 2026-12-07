@@ -18,6 +18,10 @@ export interface WebDavSource {
   headers: Record<string, string>
 }
 
+export interface WebDavImageSource extends WebDavSource {
+  size: number
+}
+
 export class WebDavRequest {
   private requests: Set<http.HttpRequest> = new Set()
   private closed: boolean = false
@@ -277,6 +281,35 @@ export default class WebDavUtil {
       WebDavUtil.checkStatus(response.responseCode, 200)
     }
     return source
+  }
+
+  static async prepareImage(uri: string, request: WebDavRequest): Promise<WebDavImageSource> {
+    const source = await WebDavUtil.source(uri)
+    const headers: Record<string, string> = {
+      'Range': 'bytes=1-1',
+      'Accept-Encoding': 'identity'
+    }
+    if (source.headers['Authorization']) {
+      headers['Authorization'] = source.headers['Authorization']
+    }
+    const response = await request.request(source.url, {
+      method: http.RequestMethod.GET, header: headers,
+      expectDataType: http.HttpDataType.ARRAY_BUFFER, usingCache: false, maxRedirects: 0,
+      connectTimeout: 5000, readTimeout: 10000, maxLimit: 64 * 1024
+    })
+    if (response.responseCode !== 200 && response.responseCode !== 206 && response.responseCode !== 416) {
+      WebDavUtil.checkStatus(response.responseCode, 206)
+    }
+    const responseHeaders = response.header as Record<string, string>
+    const rangeKey = Object.keys(responseHeaders).find((key: string) => key.toLowerCase() === 'content-range')
+    const rangeValue = rangeKey ? responseHeaders[rangeKey] : ''
+    const range = typeof rangeValue === 'string' ? /^bytes\s+1-1\/(\d+)$/i.exec(rangeValue.trim()) : null
+    const size = range ? Number(range[1]) : 0
+    if (response.responseCode !== 206 || !(response.result instanceof ArrayBuffer) ||
+      response.result.byteLength !== 1 || !Number.isSafeInteger(size) || size < 2) {
+      throw new Error(ToolsUtil.getStringResource($r('app.string.webdav_iso_range_required').id))
+    }
+    return { url: source.url, headers: source.headers, size: size }
   }
 
   static async fileId(uri: string): Promise<string> {

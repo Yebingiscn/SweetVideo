@@ -2,6 +2,7 @@ import { SettingsClickItem } from '../../component/SettingComponent/SettingsClic
 import { SettingsSliderItemBuilder } from '../../component/SettingComponent/SettingsSliderItem'
 import { SettingsToggleItemBuilder } from '../../component/SettingComponent/SettingsToggleItem'
 import { SettingsMenuItemBuilder } from '../../component/SettingComponent/SettingsMenuItem'
+import { SettingsSegmentButtonItemBuilder } from '../../component/SettingComponent/SettingsSegmentButtonItem'
 import Preferences from '../../database/Preferences'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { PathUtils } from '../../utils/PathUtils'
@@ -21,6 +22,8 @@ const SUBTITLE_PREVIEW_HEIGHT: number = 220
 export struct SubtitleSettingPage {
   @Local favoriteColors: string[] = ['#FFF0F0F0', '#FFFFFFFF', '#FFFFD966', '#FF66E0FF',
     '#FF8FE388', '#FFFF9EC4', '#FF000000', '#FF303030']
+  @Local private showAISettings: boolean = false
+  private readonly supportsAICaptions: boolean = canIUse('SystemCapability.AI.AICaption')
   private listScroller: Scroller = new Scroller()
   private subtitleLanguages: ResourceStr[] =
     [$r('app.string.lang_simplified_chinese'), $r('app.string.lang_traditional_chinese'), $r('app.string.lang_english')]
@@ -39,180 +42,24 @@ export struct SubtitleSettingPage {
   build() {
     HdsNavDestination() {
       List({ scroller: this.listScroller, space: 6 }) {
-        ListItem() {
-          this.PreviewCard()
-        }
-
-        ListItem() {
-          SettingsMenuItemBuilder({
-            symbol: $r('sys.symbol.textformat_size_square'),
-            message: ToolsUtil.getStringResource($r('app.string.auto_select_subtitle_language').id),
-            list: this.subtitleLanguages,
-            selected: Setting.subtitlePreferredLanguage,
-            onChange: (index: number) => {
-              Setting.subtitlePreferredLanguage = index as SubtitlePreferredLanguage
-              Preferences.saveSubtitlePreferredLanguage(PathUtils.appContext!, Setting.subtitlePreferredLanguage)
-            }
-          })
-        }
-
-        ListItem() {
-          SettingsSliderItemBuilder({
-            symbol: $r('sys.symbol.title_size'),
-            message: ToolsUtil.getStringResource($r('app.string.font_size').id),
-            selected: Number(Setting.subtitleSize),
-            min: 14,
-            max: 48,
-            valueSuffix: ToolsUtil.getStringResource($r('app.string.unit_point').id),
-            onChange: (value: number) => {
-              Setting.subtitleSize = Math.round(value).toString()
-            },
-            onChangeComplete: (value: number) => {
-              Setting.subtitleSize = Math.round(value).toString()
-              Preferences.saveSubtitleSize(PathUtils.appContext!, Setting.subtitleSize)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        ListItem() {
-          SettingsSliderItemBuilder({
-            symbol: $r('sys.symbol.celiakeyboard_menu_icon_size'),
-            message: ToolsUtil.getStringResource($r('app.string.vertical_position').id),
-            selected: Setting.subtitlePosition,
-            min: 5,
-            max: 100,
-            valueSuffix: '%',
-            onChange: (value: number) => {
-              Setting.subtitlePosition = Math.round(value)
-            },
-            onChangeComplete: (value: number) => {
-              Setting.subtitlePosition = Math.round(value)
-              Preferences.saveSubtitlePosition(PathUtils.appContext!, Setting.subtitlePosition)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        ListItem() {
-          SettingsToggleItemBuilder({
-            symbol: $r('sys.symbol.bold'),
-            message: ToolsUtil.getStringResource($r('app.string.bold').id),
-            enable: Setting.subtitleBold,
-            onChange: (checked: boolean) => {
-              Setting.subtitleBold = checked
-              Preferences.saveSubtitleBold(PathUtils.appContext!, checked)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        ListItem() {
-          SettingsToggleItemBuilder({
-            symbol: $r('sys.symbol.italic'),
-            message: ToolsUtil.getStringResource($r('app.string.italic').id),
-            enable: Setting.subtitleItalic,
-            onChange: (checked: boolean) => {
-              Setting.subtitleItalic = checked
-              Preferences.saveSubtitleItalic(PathUtils.appContext!, checked)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        this.ColorPalette(0)
-
-        ListItem() {
-          SettingsSliderItemBuilder({
-            symbol: $r('sys.symbol.rectangle_portrait_filled_on_rectangle_portrait'),
-            message: ToolsUtil.getStringResource($r('app.string.outline_width').id),
-            selected: Setting.subtitleBorderSize,
-            min: 0,
-            max: 6,
-            valueSuffix: ' px',
-            onChange: (value: number) => {
-              Setting.subtitleBorderSize = Math.round(value)
-            },
-            onChangeComplete: (value: number) => {
-              Setting.subtitleBorderSize = Math.round(value)
-              Preferences.saveSubtitleBorderSize(PathUtils.appContext!, Setting.subtitleBorderSize)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        this.ColorPalette(1)
-
-        ListItem() {
-          SettingsToggleItemBuilder({
-            symbol: $r('sys.symbol.wand_and_stars'),
-            message: ToolsUtil.getStringResource($r('app.string.subtitle_shadow').id),
-            enable: Setting.subtitleShadowEnabled,
-            onChange: (checked: boolean) => {
-              Setting.subtitleShadowEnabled = checked
-              Preferences.saveSubtitleShadowEnabled(PathUtils.appContext!, checked)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        if (Setting.subtitleShadowEnabled) {
+        if (this.supportsAICaptions) {
           ListItem() {
-            SettingsSliderItemBuilder({
-              symbol: $r('sys.symbol.shadow'),
-              message: ToolsUtil.getStringResource($r('app.string.shadow_strength').id),
-              selected: Setting.subtitleShadowSize,
-              min: 1,
-              max: 12,
-              valueSuffix: ' px',
-              onChange: (value: number) => {
-                Setting.subtitleShadowSize = Math.round(value)
-              },
-              onChangeComplete: (value: number) => {
-                Setting.subtitleShadowSize = Math.round(value)
-                Preferences.saveSubtitleShadowSize(PathUtils.appContext!, Setting.subtitleShadowSize)
-                SubtitleStyleUtil.applyToActiveMpv()
+            SettingsSegmentButtonItemBuilder({
+              symbol: $r('sys.symbol.textformat_size_square'),
+              message: $r('app.string.subtitle_settings_group'),
+              tips: [$r('app.string.settings_regular_subtitles'), $r('app.string.ai_subtitle')],
+              tabSelectedIndex: this.showAISettings ? 1 : 0,
+              onButtonClick: (index: number): void => {
+                this.showAISettings = index === 1
               }
             })
           }
-
-          this.ColorPalette(2)
         }
 
-        ListItem() {
-          SettingsSliderItemBuilder({
-            symbol: $r('sys.symbol.rectangle_lefthalf_inset_filled'),
-            message: ToolsUtil.getStringResource($r('app.string.background_opacity').id),
-            selected: Setting.subtitleBackgroundOpacity,
-            min: 0,
-            max: 80,
-            valueSuffix: '%',
-            zeroText: ToolsUtil.getStringResource($r('app.string.off').id),
-            onChange: (value: number) => {
-              Setting.subtitleBackgroundOpacity = Math.round(value)
-            },
-            onChangeComplete: (value: number) => {
-              Setting.subtitleBackgroundOpacity = Math.round(value)
-              Preferences.saveSubtitleBackgroundOpacity(PathUtils.appContext!, Setting.subtitleBackgroundOpacity)
-              SubtitleStyleUtil.applyToActiveMpv()
-            }
-          })
-        }
-
-        ListItem() {
-          SettingsClickItem({
-            symbol: $r('sys.symbol.arrow_counterclockwise'),
-            message: ToolsUtil.getStringResource($r('app.string.reset_subtitle_style').id),
-            showArrow: false,
-            onPress: () => {
-              SubtitleStyleUtil.reset()
-              ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.subtitle_style_reset').id))
-            }
-          })
-        }
-
-        if (canIUse('SystemCapability.AI.AICaption')) {
+        if (this.supportsAICaptions && this.showAISettings) {
           this.AISubtitleSettings()
+        } else {
+          this.RegularSubtitleSettings()
         }
       }
       .clip(false)
@@ -301,25 +148,188 @@ export struct SubtitleSettingPage {
   }
 
   @Builder
+  private RegularSubtitleSettings() {
+    ListItem() {
+      this.PreviewCard()
+    }
+
+    ListItem() {
+      SettingsMenuItemBuilder({
+        symbol: $r('sys.symbol.textformat_size_square'),
+        message: ToolsUtil.getStringResource($r('app.string.auto_select_subtitle_language').id),
+        list: this.subtitleLanguages,
+        selected: Setting.subtitlePreferredLanguage,
+        onChange: (index: number) => {
+          Setting.subtitlePreferredLanguage = index as SubtitlePreferredLanguage
+          Preferences.saveSubtitlePreferredLanguage(PathUtils.appContext!, Setting.subtitlePreferredLanguage)
+        }
+      })
+    }
+
+    ListItem() {
+      SettingsSliderItemBuilder({
+        symbol: $r('sys.symbol.title_size'),
+        message: ToolsUtil.getStringResource($r('app.string.font_size').id),
+        selected: Number(Setting.subtitleSize),
+        min: 14,
+        max: 48,
+        valueSuffix: ToolsUtil.getStringResource($r('app.string.unit_point').id),
+        onChange: (value: number) => {
+          Setting.subtitleSize = Math.round(value).toString()
+        },
+        onChangeComplete: (value: number) => {
+          Setting.subtitleSize = Math.round(value).toString()
+          Preferences.saveSubtitleSize(PathUtils.appContext!, Setting.subtitleSize)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    ListItem() {
+      SettingsSliderItemBuilder({
+        symbol: $r('sys.symbol.celiakeyboard_menu_icon_size'),
+        message: ToolsUtil.getStringResource($r('app.string.vertical_position').id),
+        selected: Setting.subtitlePosition,
+        min: 5,
+        max: 100,
+        valueSuffix: '%',
+        onChange: (value: number) => {
+          Setting.subtitlePosition = Math.round(value)
+        },
+        onChangeComplete: (value: number) => {
+          Setting.subtitlePosition = Math.round(value)
+          Preferences.saveSubtitlePosition(PathUtils.appContext!, Setting.subtitlePosition)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    ListItem() {
+      SettingsToggleItemBuilder({
+        symbol: $r('sys.symbol.bold'),
+        message: ToolsUtil.getStringResource($r('app.string.bold').id),
+        enable: Setting.subtitleBold,
+        onChange: (checked: boolean) => {
+          Setting.subtitleBold = checked
+          Preferences.saveSubtitleBold(PathUtils.appContext!, checked)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    ListItem() {
+      SettingsToggleItemBuilder({
+        symbol: $r('sys.symbol.italic'),
+        message: ToolsUtil.getStringResource($r('app.string.italic').id),
+        enable: Setting.subtitleItalic,
+        onChange: (checked: boolean) => {
+          Setting.subtitleItalic = checked
+          Preferences.saveSubtitleItalic(PathUtils.appContext!, checked)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    this.ColorPalette(0)
+
+    ListItem() {
+      SettingsSliderItemBuilder({
+        symbol: $r('sys.symbol.rectangle_portrait_filled_on_rectangle_portrait'),
+        message: ToolsUtil.getStringResource($r('app.string.outline_width').id),
+        selected: Setting.subtitleBorderSize,
+        min: 0,
+        max: 6,
+        valueSuffix: ' px',
+        onChange: (value: number) => {
+          Setting.subtitleBorderSize = Math.round(value)
+        },
+        onChangeComplete: (value: number) => {
+          Setting.subtitleBorderSize = Math.round(value)
+          Preferences.saveSubtitleBorderSize(PathUtils.appContext!, Setting.subtitleBorderSize)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    this.ColorPalette(1)
+
+    ListItem() {
+      SettingsToggleItemBuilder({
+        symbol: $r('sys.symbol.wand_and_stars'),
+        message: ToolsUtil.getStringResource($r('app.string.subtitle_shadow').id),
+        enable: Setting.subtitleShadowEnabled,
+        onChange: (checked: boolean) => {
+          Setting.subtitleShadowEnabled = checked
+          Preferences.saveSubtitleShadowEnabled(PathUtils.appContext!, checked)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    if (Setting.subtitleShadowEnabled) {
+      ListItem() {
+        SettingsSliderItemBuilder({
+          symbol: $r('sys.symbol.shadow'),
+          message: ToolsUtil.getStringResource($r('app.string.shadow_strength').id),
+          selected: Setting.subtitleShadowSize,
+          min: 1,
+          max: 12,
+          valueSuffix: ' px',
+          onChange: (value: number) => {
+            Setting.subtitleShadowSize = Math.round(value)
+          },
+          onChangeComplete: (value: number) => {
+            Setting.subtitleShadowSize = Math.round(value)
+            Preferences.saveSubtitleShadowSize(PathUtils.appContext!, Setting.subtitleShadowSize)
+            SubtitleStyleUtil.applyToActiveMpv()
+          }
+        })
+      }
+
+      this.ColorPalette(2)
+    }
+
+    ListItem() {
+      SettingsSliderItemBuilder({
+        symbol: $r('sys.symbol.rectangle_lefthalf_inset_filled'),
+        message: ToolsUtil.getStringResource($r('app.string.background_opacity').id),
+        selected: Setting.subtitleBackgroundOpacity,
+        min: 0,
+        max: 80,
+        valueSuffix: '%',
+        zeroText: ToolsUtil.getStringResource($r('app.string.off').id),
+        onChange: (value: number) => {
+          Setting.subtitleBackgroundOpacity = Math.round(value)
+        },
+        onChangeComplete: (value: number) => {
+          Setting.subtitleBackgroundOpacity = Math.round(value)
+          Preferences.saveSubtitleBackgroundOpacity(PathUtils.appContext!, Setting.subtitleBackgroundOpacity)
+          SubtitleStyleUtil.applyToActiveMpv()
+        }
+      })
+    }
+
+    ListItem() {
+      SettingsClickItem({
+        symbol: $r('sys.symbol.arrow_counterclockwise'),
+        message: ToolsUtil.getStringResource($r('app.string.reset_subtitle_style').id),
+        showArrow: false,
+        onPress: () => {
+          SubtitleStyleUtil.reset()
+          ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.subtitle_style_reset').id))
+        }
+      })
+    }
+  }
+
+  @Builder
   private AISubtitleSettings() {
     ListItem() {
-      Column({ space: 8 }) {
-        Text($r('app.string.ai_subtitle'))
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor($r('sys.color.font_primary'))
-          .width('100%')
-        Text($r('app.string.ai_subtitle_settings_hint'))
-          .fontSize(12)
-          .fontColor($r('sys.color.font_secondary'))
-          .width('100%')
-      }
-      .padding({
-        left: 16,
-        right: 16,
-        top: 20,
-        bottom: 8
-      })
+      Text($r('app.string.ai_subtitle_settings_hint'))
+        .fontSize(12)
+        .fontColor($r('sys.color.font_secondary'))
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 8, bottom: 8 })
     }
 
     ListItem() {

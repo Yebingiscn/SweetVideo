@@ -3,6 +3,7 @@ export interface FtpServer {
   name: string
   baseUrl: string
   user: string
+  caCertificate?: string
 }
 
 export interface FtpEntry {

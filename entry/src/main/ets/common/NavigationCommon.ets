@@ -16,6 +16,7 @@ export default class NavigationAddress {
   static PRIVACY_SPACE = 'PrivacySpace'
   static CRASH_PAGE = 'CrashPage'
   static INTERFACE_SETTING_PAGE = 'InterfaceSettingPage'
+  static PLAYER_CONTROLS_SETTING_PAGE = 'PlayerControlsSettingPage'
   static PLAYER_SETTING_PAGE = 'PlayerSettingPage'
   static SUBTITLE_SETTING_PAGE = 'SubtitleSettingPage'
   static PRIVACY_ERROR_LIST = 'PrivacySpaceErrorList'

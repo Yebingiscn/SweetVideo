@@ -55,7 +55,7 @@ export default class FtpUtil {
   private static subtitles: Map<string, Promise<void>> = new Map()
 
   static isFtp(uri: string): boolean {
-    return /^(ftp|sweetftp):\/\//i.test(uri.trim())
+    return FtpAddress.scheme(uri) !== undefined || /^sweetftp:\/\//i.test(uri.trim())
   }
 
   static servers(): FtpServer[] {
@@ -85,6 +85,7 @@ export default class FtpUtil {
 
   static async save(server: FtpServer, password: string): Promise<void> {
     server.baseUrl = FtpAddress.base(server.baseUrl)
+    server.caCertificate = FtpUtil.caCertificate(server.caCertificate)
     FtpAddress.credentials(server.user, password)
     const servers = FtpUtil.servers().filter((item: FtpServer) => item.id !== server.id)
     const attributes: asset.AssetMap = new Map()
@@ -131,6 +132,12 @@ export default class FtpUtil {
     } else if (code === 'ftp_unavailable') {
       message =
         $r('app.string.ftp_unavailable')
+    } else if (code === 'ftp_tls_unavailable') {
+      message = $r('app.string.ftp_tls_unavailable')
+    } else if (code === 'ftp_tls_certificate') {
+      message = $r('app.string.ftp_tls_certificate')
+    } else if (code === 'ftp_tls_failed') {
+      message = $r('app.string.ftp_tls_failed')
     } else if (code === 'ftp_listing_unsupported') {
       message =
         $r('app.string.ftp_listing_unsupported')
@@ -181,8 +188,8 @@ export default class FtpUtil {
 
   static async prepareUri(value: string): Promise<string> {
     const uri = value.trim()
-    if (/^(ftps|sftp):\/\//i.test(uri)) {
-      throw new Error(ToolsUtil.getStringResource($r('app.string.ftp_plain_only').id))
+    if (/^sftp:\/\//i.test(uri)) {
+      throw new Error(ToolsUtil.getStringResource($r('app.string.sftp_unsupported').id))
     }
     if (!FtpUtil.isFtp(uri)) {
       return uri
@@ -243,7 +250,7 @@ export default class FtpUtil {
       return uri
     }
     const base =
-      server.user ? server.baseUrl.replace(/^ftp:\/\//i, `ftp://${encodeURIComponent(server.user)}@`) : server.baseUrl
+      server.user ? server.baseUrl.replace('://', `://${encodeURIComponent(server.user)}@`) : server.baseUrl
     return base + FtpAddress.encode(FtpAddress.decode(reference[2])).substring(1)
   }
 
@@ -328,8 +335,19 @@ export default class FtpUtil {
       host: address.host,
       port: address.port,
       user: server.user,
-      password: password
+      password: password,
+      scheme: address.scheme,
+      caCertificate: address.scheme === 'ftp' ? '' : FtpUtil.caCertificate(server.caCertificate)
     }
+  }
+
+  private static caCertificate(value?: string): string {
+    const pem = value?.trim() ?? ''
+    if (pem && (pem.length > 16384 ||
+      !/^(-----BEGIN CERTIFICATE-----[\r\n]+[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----[\r\n]*)+$/.test(pem))) {
+      throw new Error(ToolsUtil.getStringResource($r('app.string.ftp_invalid_ca').id))
+    }
+    return pem
   }
 
   private static path(server: FtpServer, folder: string): string {

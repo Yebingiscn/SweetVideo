@@ -6,7 +6,7 @@ import SelectFileUtil from '../../utils/SelectFileUtil'
 import { VideoDataSource } from '../../utils/DataUtil'
 import ToolsUtil from '../../utils/ToolsUtil'
 import DataSyncUtil from '../../utils/DataSyncUtil'
-import { LengthMetrics, uiMaterial, UIUtils } from '@kit.ArkUI'
+import { uiMaterial, UIUtils } from '@kit.ArkUI'
 import { VideoDetailSheetBuilder } from '../../component/Dialog/VideoDetailDialog'
 import Preferences from '../../database/Preferences'
 import PrivacySpaceUtil from '../../utils/PrivacySpaceUtil'
@@ -36,7 +36,7 @@ import {
 } from '../../common/Constants'
 import VideoOperateUtil from '../../utils/VideoOperateUtil'
 import { VideoItemPreviewBuilder } from '../../component/VideoItemComponent/VideoItemPreviewBuilder'
-import { hdsMaterial, HdsNavDestination, HideMode, ScrollEffectType } from '@kit.UIDesignKit'
+import { HdsNavDestination, HideMode } from '@kit.UIDesignKit'
 import { motion } from '@kit.MultimodalAwarenessKit'
 import IntellectualGripPostureUtil from '../../utils/IntellectualGripPostureUtil'
 import { ScrollBarBuilder } from '../../component/VideoItemComponent/ScrollBarBuilder'
@@ -67,12 +67,14 @@ import FolderDirectory from '../../utils/FolderDirectory'
 import { AddFileFolderNameDialog } from '../../component/Dialog/AddFileFolderNameDialog'
 import { FolderPickerDialog } from '../../component/Dialog/FolderPickerDialog'
 import { MaterialCapability } from '../../common/MaterialCapability'
+import {
+  LIBRARY_CARD_RADIUS, LIBRARY_LIST_GAP, LIBRARY_PAGE_GUTTER, LibraryEmptyState,
+  libraryTitleBar
+} from '../../component/common/LibraryPageComponents'
 
-interface PrivacyFolderNavigationLabel {
-  date: string
-  name: ResourceStr
-  videoCount: number
-}
+import {
+  DIRECTORY_BAR_HEIGHT, DirectoryBarItem, DirectoryBreadcrumb, DirectoryFolderTab
+} from '../../component/common/DirectoryBar'
 
 const TAG = 'PrivacySpace'
 
@@ -223,6 +225,7 @@ export struct PrivacySpace { // 隐私空间页
       style: uiMaterial.ImmersiveStyle.ULTRA_THICK
     }) : undefined
   })
+  private directoryScroller: Scroller = new Scroller()
   private listScroller: ListScroller = new ListScroller()
   private waterFlowScroller: ListScroller = new ListScroller()
   private searchSortVersion: number = 0
@@ -238,106 +241,57 @@ export struct PrivacySpace { // 隐私空间页
     .enabled(!this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady)
   }
 
-  @Builder
-  FolderLabelBuilder(label: PrivacyFolderNavigationLabel) {
-    Text() {
-      Span(label.name)
-      if (this.currentFolderDate === label.date) {
-        Span(` (${label.videoCount})`)
-      }
+  @Computed
+  get directoryBreadcrumbItems(): DirectoryBarItem[] {
+    const items: DirectoryBarItem[] = [
+      { id: '', title: $r('app.string.root_folder'), count: this.currentFolderVideoCount }
+    ]
+    this.folderPath.forEach((folder: FileFolder) => {
+      items.push(this.directoryFolderItem(folder))
+    })
+    return items
+  }
+
+  private directoryFolderItem(folder: FileFolder): DirectoryBarItem {
+    return {
+      id: folder.date,
+      title: folder.name,
+      count: folder.video_list.length,
+      menu: (_response: ResponseType) => this.FolderMenuBuilder(folder)
     }
-    .fontSize(13)
-    .maxLines(1)
-    .fontColor(this.currentFolderDate === label.date ?
-      (label.date === PrivacyFolderUtil.ALL ? $r('sys.color.white') : $r('app.color.main_color')) :
-      $r('app.color.text_color'))
   }
 
   @Builder
   FolderNavigationBuilder() {
     Column({ space: 6 }) {
       Row({ space: 8 }) {
-        Button() {
-          this.FolderLabelBuilder({
-            date: PrivacyFolderUtil.ALL, name: $r('app.string.privacy_all_videos'),
-            videoCount: this.allVideos.length
+        DirectoryFolderTab({
+          item: { id: PrivacyFolderUtil.ALL, title: $r('app.string.privacy_all_videos'), count: this.allVideos.length },
+          current: this.currentFolderDate === PrivacyFolderUtil.ALL,
+          enabled: true,
+          onSelect: () => this.openFolder(PrivacyFolderUtil.ALL)
+        })
+        Row() {
+          DirectoryBreadcrumb({
+            scroller: this.directoryScroller,
+            items: this.directoryBreadcrumbItems,
+            currentId: this.currentFolderDate,
+            enabled: true,
+            onSelect: (id: string) => this.openFolder(id)
           })
-        }
-        .height(36)
-        .padding({ left: 16, right: 16 })
-        .flexShrink(0)
-        .backgroundColor(
-          this.currentFolderDate === PrivacyFolderUtil.ALL ? $r('app.color.main_color') : Color.Transparent)
-        .onClick(() => this.openFolder(PrivacyFolderUtil.ALL))
-
-        Scroll() {
-          Row({ space: 4 }) {
-            Button() {
-              this.FolderLabelBuilder({
-                date: '', name: $r('app.string.root_folder'),
-                videoCount: this.currentFolderVideoCount
-              })
-            }
-            .height(36)
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.openFolder(''))
-
-            Repeat<FileFolder>(this.folderPath)
-              .each((entry: RepeatItem<FileFolder>) => {
-                Row({ space: 4 }) {
-                  SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(10)
-                    .fontColor([$r('app.color.text_color')])
-                  Button() {
-                    this.FolderLabelBuilder({
-                      date: entry.item.date, name: entry.item.name,
-                      videoCount: entry.item.video_list.length
-                    })
-                  }
-                  .height(36)
-                  .backgroundColor(Color.Transparent)
-                  .onClick(() => this.openFolder(entry.item.date))
-                  .bindContextMenu(this.FolderMenuBuilder(entry.item), ResponseType.LongPress, {
-                    systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                      style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                    }) : undefined
-                  })
-                  .bindContextMenu(this.FolderMenuBuilder(entry.item), ResponseType.RightClick, {
-                    systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                      style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                    }) : undefined
-                  })
-                }
-              })
-              .key((folder: FileFolder) => folder.date)
-          }
-        }
-        .scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).height(36).layoutWeight(1)
-      }.padding({ left: 16, right: 16 }).width('100%')
+        }.layoutWeight(1)
+      }.padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER }).width('100%')
 
       if (this.childFolders.length > 0 && this.folderDataReady) {
         List({ space: 8 }) {
           Repeat<FileFolder>(this.childFolders)
             .each((entry: RepeatItem<FileFolder>) => {
               ListItem() {
-                Button({ type: ButtonType.Normal }) {
-                  this.FolderLabelBuilder({
-                    date: entry.item.date, name: entry.item.name,
-                    videoCount: entry.item.video_list.length
-                  })
-                }
-                .attributeModifier(new ButtonFancyModifier('', 38))
-                .attributeModifier(new LightMaterialModifier())
-                .padding({ left: 12, right: 12 })
-                .onClick(() => this.openFolder(entry.item.date))
-                .bindContextMenu(this.FolderMenuBuilder(entry.item), ResponseType.LongPress, {
-                  systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                    style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                  }) : undefined
-                })
-                .bindContextMenu(this.FolderMenuBuilder(entry.item), ResponseType.RightClick, {
-                  systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                    style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                  }) : undefined
+                DirectoryFolderTab({
+                  item: this.directoryFolderItem(entry.item),
+                  current: this.currentFolderDate === entry.item.date,
+                  enabled: true,
+                  onSelect: () => this.openFolder(entry.item.date)
                 })
               }
             })
@@ -345,9 +299,10 @@ export struct PrivacySpace { // 隐私空间页
             .virtualScroll()
         }
         .listDirection(Axis.Horizontal)
-        .height(40)
+        .height(DIRECTORY_BAR_HEIGHT)
         .width('100%')
-        .padding({ left: 16, right: 16 })
+        .alignListItem(ListItemAlign.Center)
+        .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
         .scrollBar(BarState.Off)
       }
     }
@@ -366,7 +321,8 @@ export struct PrivacySpace { // 隐私空间页
       }
     }
     options.push({ mode: PrivacyAuthMode.PASSWORD, label: $r('app.string.privacy_auth_mode_password') })
-    const selected = options.findIndex(option => option.mode === Setting.privacyAuthMode)
+    const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
+    const selected = options.findIndex(option => option.mode === authMode)
     this.privacyAuthOptions = options
     this.privacyAuthSelected = selected >= 0 ? selected : options.length - 1
     this.isPresent = true
@@ -375,9 +331,13 @@ export struct PrivacySpace { // 隐私空间页
   private changePrivacyAuthMode(index: number): void {
     const option = this.privacyAuthOptions[index]
     if (option) {
-      this.privacyAuthSelected = index
-      Setting.privacyAuthMode = option.mode
-      Preferences.savePrivacyAuthMode(PathUtils.appContext!, option.mode)
+      try {
+        Preferences.savePrivacyAuthMode(PathUtils.appContext!, option.mode)
+        this.privacyAuthSelected = index
+      } catch (error) {
+        salmonLogger.addLog(TAG, `保存隐私空间进入方式失败: ${error}`, true)
+        ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.privacy_auth_mode_save_failed').id))
+      }
     }
   }
 
@@ -727,28 +687,18 @@ export struct PrivacySpace { // 隐私空间页
           })
         }
         if (this.video_meta_data_encryption.length == 0 && !this.loading) {
-          Column() {
-            if (this.searchValue.trim() !== '') {
-              Text($r('app.string.no_matching_video')).fontSize(25).fontWeight(FontWeight.Bold)
-            } else {
-              Text($r('app.string.nothing')).fontSize(25).fontWeight(FontWeight.Bold)
-              Text($r('app.string.privacy_space_info'))
-                .fontSize(15)
-                .textAlign(TextAlign.Center)
-                .fontWeight(FontWeight.Lighter)
-                .margin({ top: 20 })
-            }
-          }
-          .layoutWeight(1)
-          .justifyContent(FlexAlign.Center)
-          .animation({ duration: 150, curve: Curve.Ease })
+          LibraryEmptyState({
+            icon: $r('sys.symbol.lock'),
+            title: this.searchValue.trim() ? $r('app.string.no_matching_video') : $r('app.string.nothing'),
+            description: this.searchValue.trim() ? undefined : $r('app.string.privacy_space_info')
+          })
         } else {
           Stack({
             alignContent: this.indexerOnLeft ? Alignment.TopStart : Alignment.TopEnd
           }) {
             Row() {
               if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
-                List({ scroller: this.listScroller, space: 10 }) {
+                List({ scroller: this.listScroller, space: LIBRARY_LIST_GAP }) {
                   Repeat<VideoMetadata>(this.videoDataSource.data)
                     .each((repeatItem: RepeatItem<VideoMetadata>) => {
                       ListItem() {
@@ -758,8 +708,8 @@ export struct PrivacySpace { // 隐私空间页
                         })
                       }
                       .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
-                        $r('app.color.start_window_background'))
-                      .borderRadius(12)
+                        $r('app.color.list_item_background'))
+                      .borderRadius(LIBRARY_CARD_RADIUS)
                       .width('100%')
                       .height('auto')
                       .onClick(async () => {
@@ -820,6 +770,7 @@ export struct PrivacySpace { // 隐私空间页
                 }
                 .clip(false)
                 .lanes(this.list_line)
+                .width('100%')
                 .layoutWeight(1)
                 .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
@@ -845,8 +796,8 @@ export struct PrivacySpace { // 隐私空间页
                       .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
                         (Setting.backgroundImageSrc.length > 0 ?
                           $r('app.color.start_window_background_blur') :
-                          $r('app.color.start_window_background')))
-                      .borderRadius(12)
+                          $r('app.color.list_item_background')))
+                      .borderRadius(LIBRARY_CARD_RADIUS)
                       .width('100%')
                       .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
                       .onClick(async () => {
@@ -900,8 +851,8 @@ export struct PrivacySpace { // 隐私空间页
                     .virtualScroll()
                 }
                 .columnsTemplate('1fr '.repeat(this.list_line).trim())
-                .columnsGap(16)
-                .rowsGap(16)
+                .columnsGap(LIBRARY_PAGE_GUTTER)
+                .rowsGap(LIBRARY_PAGE_GUTTER)
                 .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
                 .onScrollIndex((first: number) => {
@@ -993,103 +944,42 @@ export struct PrivacySpace { // 隐私空间页
         this.applySearch()
       }
     })
-    .titleBar({
-      avoidLayoutSafeArea: true,
-      enableComponentSafeArea: true,
-      padding: { start: LengthMetrics.vp(5), end: LengthMetrics.vp(5) },
-      style: {
-        // 设置导航组件标题栏样式，推荐使用默认样式
-        // 标题栏动态模糊样式，包括是否使能滚动动态模糊，动态模糊类型，动态模糊生效的滚动距离等
-        scrollEffectOpts: {
-          enableScrollEffect: true,
-          scrollEffectType: ScrollEffectType.IMMERSIVE_GRADIENT_BLUR,
-          blurEffectiveStartOffset: LengthMetrics.vp(0),
-          blurEffectiveEndOffset: LengthMetrics.vp(20)
-        },
-        systemMaterialEffect: {
-          materialType: hdsMaterial.MaterialType.ADAPTIVE,
-          materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
-        },
-        originalStyle: {
-          // 内容区滚动前初始样式设置
-          backgroundStyle: {
-            // 标题栏背板样式设置
-            backgroundColor: $r('sys.color.ohos_id_color_background'),
-          },
-          contentStyle: {
-            // 标题栏内容区样式设置，包括标题区域，菜单区域，返回按钮区域
-            titleStyle: {
-              mainTitleColor: $r('sys.color.font_primary'),
-              subTitleColor: $r('sys.color.font_secondary')
-            },
-            menuStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
-            },
-            backIconStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
+    .titleBar(libraryTitleBar({
+      title: {
+        mainTitle: $r('app.string.privacy_space'),
+      },
+      menu: {
+        value: [{
+          content: {
+            label: '',
+            icon: $r('sys.symbol.plus'),
+            isEnabled: !this.batchWorking && !this.loading && !this.folderWorking,
+            action: () => {
+              this.importSelectDialog.open()
             }
           }
-        },
-        scrollEffectStyle: {
-          // 内容区滚动超过blurEffectiveEndOffset后样式设置
-          backgroundStyle: {
-            backgroundColor: $r('sys.color.ohos_id_color_background_transparent'),
-          },
-          contentStyle: {
-            titleStyle: {
-              mainTitleColor: $r('sys.color.font_primary'),
-              subTitleColor: $r('sys.color.font_secondary')
-            },
-            menuStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
-            },
-            backIconStyle: {
-              backgroundColor: $r('sys.color.comp_background_tertiary'),
-              iconColor: $r('sys.color.icon_primary')
+        }, {
+          content: {
+            label: $r('app.string.new_folder'),
+            icon: $r('sys.symbol.folder_badge_plus'),
+            isEnabled: !this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady,
+            action: () => {
+              this.createFolder()
             }
           }
-        }
+        }, {
+          content: {
+            label: '',
+            icon: $r('sys.symbol.gearshape'),
+            isEnabled: true,
+            action: () => {
+              this.openPrivacySettings()
+            }
+          }
+        }]
       },
-      content: {
-        title: {
-          mainTitle: $r('app.string.privacy_space'),
-        },
-        menu: {
-          value: [{
-            content: {
-              label: '',
-              icon: $r('sys.symbol.plus'),
-              isEnabled: !this.batchWorking && !this.loading && !this.folderWorking,
-              action: () => {
-                this.importSelectDialog.open()
-              }
-            }
-          }, {
-            content: {
-              label: $r('app.string.new_folder'),
-              icon: $r('sys.symbol.folder_badge_plus'),
-              isEnabled: !this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady,
-              action: () => {
-                this.createFolder()
-              }
-            }
-          }, {
-            content: {
-              label: '',
-              icon: $r('sys.symbol.gearshape'),
-              isEnabled: true,
-              action: () => {
-                this.openPrivacySettings()
-              }
-            }
-          }]
-        },
-        bottomBuilder: { builder: (): void => this.SearchBuilder() },
-      },
-    })
+      bottomBuilder: { builder: (): void => this.SearchBuilder() },
+    }))
     .backgroundColor($r('app.color.start_window_background'))
     .backgroundImage(
       Setting.backgroundDropBlur > 0 && Setting.backgroundBlurImageSrc.length > 0 ? Setting.backgroundBlurImageSrc :

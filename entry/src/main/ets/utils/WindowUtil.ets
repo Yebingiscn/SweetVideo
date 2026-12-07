@@ -143,6 +143,22 @@ export class WindowUtil {
     return portrait ? window.Orientation.USER_ROTATION_LANDSCAPE : window.Orientation.USER_ROTATION_PORTRAIT
   }
 
+  public static getFixedOrientation(width: number, height: number): window.Orientation {
+    const portrait = WindowUtil.isPortrait(width, height)
+    try {
+      const orientation = display.getDefaultDisplaySync().orientation
+      if (portrait && orientation === display.Orientation.PORTRAIT_INVERTED) {
+        return window.Orientation.PORTRAIT_INVERTED
+      }
+      if (!portrait && orientation === display.Orientation.LANDSCAPE_INVERTED) {
+        return window.Orientation.LANDSCAPE_INVERTED
+      }
+    } catch (_) {
+      // Window bounds can still distinguish portrait and landscape.
+    }
+    return portrait ? window.Orientation.PORTRAIT : window.Orientation.LANDSCAPE
+  }
+
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   public static async exitFullScreen(windowClass: Promise<window.Window | undefined>,
     screenWidth: number, screenHeight: number, rotationLocked: boolean): Promise<void> {

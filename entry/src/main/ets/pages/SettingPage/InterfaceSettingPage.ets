@@ -11,13 +11,15 @@ import { PathUtils } from '../../utils/PathUtils'
 import { userData } from '../../component/common/UserLoginComponent'
 import { hdsMaterial, HdsNavDestination, ScrollEffectType } from '@kit.UIDesignKit'
 import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
-import { SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
+import { deviceInfo, SuppressWarnings, SuppressWarningsType } from '@kit.BasicServicesKit'
+import NavigationAddress from '../../common/NavigationCommon'
 import { VideoListController } from '../../controller/VideoListController'
 import StartupPageUtil from '../../utils/StartupPageUtil'
 import { MaterialCapability } from '../../common/MaterialCapability'
 
 @ComponentV2
 export struct InterfaceSettingPage {
+  @Consumer('pathStack') pathStack: NavPathStack = new NavPathStack()
   @Consumer() videoListController: VideoListController = new VideoListController()
   @Local defaultStartupFolderName: string = ''
   defaultStartupFolderDialogController: CustomDialogController = new CustomDialogController({
@@ -40,6 +42,17 @@ export struct InterfaceSettingPage {
   build() {
     HdsNavDestination() {
       List({ scroller: this.listScroller }) {
+        if (['phone', 'tablet'].includes(deviceInfo.deviceType)) {
+          ListItem() {
+            SettingsClickItem({
+              symbol: $r('sys.symbol.display'),
+              message: $r('app.string.player_controls_layout'),
+              onPress: () => {
+                this.pathStack.pushPathByName(NavigationAddress.PLAYER_CONTROLS_SETTING_PAGE, true)
+              }
+            })
+          }
+        }
         // ListItem() {
         //   Column({ space: 4 }) {
         //     SettingsToggleItemBuilder({
@@ -242,7 +255,7 @@ export struct InterfaceSettingPage {
       },
       content: {
         title: {
-          mainTitle: $r('app.string.appearance_title'),
+          mainTitle: $r('app.string.settings_appearance'),
         }
       },
     })

@@ -1,4 +1,4 @@
-import { ButtonFancyModifier, SymbolGlyphFancyModifier } from '../../common/AttributeModifierConfig'
+import { ButtonFancyModifier } from '../../common/AttributeModifierConfig'
 import { SCREEN_EXTEND_LIST } from '../../common/Constants'
 import type { PlayerControllerInterface } from '../../controller/PlayerControllerFactory'
 import VideoInfoUtil from '../../utils/VideoInfoUtil'
@@ -7,6 +7,14 @@ import { HiCar } from '../../utils/HiCarUtil'
 import HiCarLayout from '../../utils/HiCarLayout'
 import { Binding, uiMaterial } from '@kit.ArkUI'
 import { MaterialCapability } from '../../common/MaterialCapability'
+import { PlayerControlId, PlayerControlsTopBarLayout } from '../../utils/PlayerControlsLayout'
+import { playerControlLabel } from './PlayerControlPresentation'
+import {
+  PlayerControlButtonIcon, PlayerControlGlyph, PlayerControlOverflowOverlays, PlayerControlOverflowValue,
+  playerControlOverflowOptions
+} from './PlayerControlOverflow'
+
+const MORE_OVERLAY = 'top-controls-more'
 
 @ComponentV2
 export struct VideoTopComponent {
@@ -15,6 +23,11 @@ export struct VideoTopComponent {
   @Param isAnySubtitleActive: boolean = false
   @Param lockRotation: boolean = false
   @Param keyboardSubtitleMenuVisible: boolean = false
+  @Param controlsLayout: PlayerControlsTopBarLayout | undefined = undefined
+  @Local moreVisible: boolean = false
+  @Local moreAppeared: boolean = false
+  private openedMoreForSubtitle: boolean = false
+  private overflowOverlays: PlayerControlOverflowOverlays = new PlayerControlOverflowOverlays()
   // ArkUI wraps menu content passed through @BuilderParam for the native bindMenu API.
   @BuilderParam audioTrackMenuBuilder: () => void
   @BuilderParam videoTrackMenuBuilder: () => void
@@ -28,6 +41,45 @@ export struct VideoTopComponent {
   @Event onExitVideoClick: () => void = () => {}
   @Event pipStateChange: () => void = () => {}
 
+  aboutToAppear(): void {
+    this.syncOverflow()
+  }
+
+  aboutToDisappear(): void {
+    this.onOverflowDisappear()
+  }
+
+  @Monitor('keyboardSubtitleMenuVisible', 'controlsLayout')
+  syncOverflow(): void {
+    const overflow = this.controlsLayout?.overflow
+    if (!overflow || overflow.length === 0) {
+      this.onOverflowDisappear()
+      return
+    }
+    if (this.keyboardSubtitleMenuVisible && overflow.includes(PlayerControlId.SUBTITLES) && !this.moreVisible) {
+      this.openedMoreForSubtitle = true
+      this.moreVisible = true
+    }
+  }
+
+  private onOverflowDisappear(): void {
+    this.moreVisible = false
+    this.moreAppeared = false
+    this.openedMoreForSubtitle = false
+    this.overflowOverlays.clear(this.onControlsOverlay)
+    if (this.keyboardSubtitleMenuVisible && this.controlsLayout?.overflow.includes(PlayerControlId.SUBTITLES)) {
+      this.onKeyboardSubtitleMenuChange(false)
+    }
+  }
+
+  private updateControlOverlay(name: string, open: boolean, inOverflow: boolean): void {
+    if (inOverflow) {
+      this.overflowOverlays.update('overflow-' + name, open, this.onControlsOverlay)
+    } else {
+      this.onControlsOverlay(name, open)
+    }
+  }
+
   build() {
     if (HiCar.enabled) {
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start, alignItems: ItemAlign.Center }) {
@@ -37,7 +89,24 @@ export struct VideoTopComponent {
       .width(Math.min(336, HiCarLayout.controlWidth(this.player.screenWidth - HiCar.leftInset - HiCar.rightInset)))
     } else {
       Row({ space: 8 }) {
-        this.TopControls()
+        if (this.controlsLayout) {
+          this.ExitButton()
+          if (this.controlsLayout.pictureInPictureBeforeTitle) {
+            this.PictureInPictureButton(false)
+          }
+          this.VideoTitle()
+
+          Repeat<PlayerControlId>(this.controlsLayout.pictureInPictureBeforeTitle ?
+            this.controlsLayout.visible.slice(1) : this.controlsLayout.visible)
+            .each((item: RepeatItem<PlayerControlId>) => this.ControlButton(item.item, false))
+            .key((item: PlayerControlId) => item.toString())
+
+          if (this.controlsLayout.overflow.length > 0) {
+            this.MoreButton()
+          }
+        } else {
+          this.TopControls()
+        }
       }
       .padding({ left: 8, right: 8 })
       .width('100%')
@@ -47,34 +116,96 @@ export struct VideoTopComponent {
 
   @Builder
   TopControls() {
-    // 1. 返回按钮
+    this.ExitButton()
+    this.PictureInPictureButton(false)
+    this.VideoTitle()
+    this.DanmakuButton(false)
+    this.SubtitleButton(false)
+    if (this.player.videoTracks.tracks.length > 1) {
+      this.VideoTrackButton(false)
+    }
+    this.AudioTrackButton(false)
+    if (this.player.hasChapterSupport() && this.player.chapterList.length > 0) {
+      this.ChaptersButton(false)
+    }
+    if (this.player.screenWidth > this.player.screenHeight) {
+      this.AspectButton(false)
+    }
+    this.RotationLockButton(false)
+  }
+
+  @Builder
+  MoreButton() {
     Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph($r('sys.symbol.chevron_left'))
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor(['#f0f0f0'])
-        .opacity(0.8)
+      PlayerControlGlyph($r('sys.symbol.ellipsis_circle'), false)
+    }
+    .attributeModifier(new ButtonFancyModifier(40, 40))
+    .backgroundColor(Color.Transparent)
+    .accessibilityText($r('app.string.player_controls_more'))
+    .onClick(() => {
+      this.moreVisible = true
+    })
+    .bindSheet(this.moreVisible, this.OverflowControls(), playerControlOverflowOptions(
+      (): void => this.overflowOverlays.update(MORE_OVERLAY, true, this.onControlsOverlay),
+      (): void => this.onOverflowDisappear(),
+      (): void => {
+        this.moreAppeared = this.moreVisible
+      }
+    ))
+  }
+
+  @Builder
+  OverflowControls() {
+    Scroll() {
+      Column({ space: 4 }) {
+        Repeat<PlayerControlId>(this.controlsLayout?.overflow ?? [])
+          .each((item: RepeatItem<PlayerControlId>) => this.ControlButton(item.item, true))
+          .key((item: PlayerControlId) => item.toString())
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, bottom: 16 })
+    }
+    .width('100%')
+    .constraintSize({ maxHeight: Math.max(100, Math.min(392, this.player.screenHeight * 0.6)) })
+  }
+
+  @Builder
+  ControlButton(id: PlayerControlId, inOverflow: boolean) {
+    if (id === PlayerControlId.PICTURE_IN_PICTURE) {
+      this.PictureInPictureButton(inOverflow)
+    } else if (id === PlayerControlId.DANMAKU) {
+      this.DanmakuButton(inOverflow)
+    } else if (id === PlayerControlId.SUBTITLES) {
+      this.SubtitleButton(inOverflow)
+    } else if (id === PlayerControlId.VIDEO_TRACK) {
+      this.VideoTrackButton(inOverflow)
+    } else if (id === PlayerControlId.AUDIO_TRACK) {
+      this.AudioTrackButton(inOverflow)
+    } else if (id === PlayerControlId.CHAPTERS) {
+      this.ChaptersButton(inOverflow)
+    } else if (id === PlayerControlId.ASPECT) {
+      this.AspectButton(inOverflow)
+    } else if (id === PlayerControlId.ROTATION_LOCK) {
+      this.RotationLockButton(inOverflow)
+    }
+  }
+
+  @Builder
+  ExitButton() {
+    Button({ type: ButtonType.Circle, stateEffect: false }) {
+      PlayerControlGlyph($r('sys.symbol.chevron_left'), false)
     }
     .attributeModifier(new ButtonFancyModifier(40, 40))
     .backgroundColor(Color.Transparent)
     .onClick(() => {
       this.onExitVideoClick()
     })
+  }
 
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph($r('sys.symbol.rectangle_portrait_filled_on_rectangle_portrait'))
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor(['#f0f0f0'])
-        .opacity(0.8)
-    }
-    .attributeModifier(new ButtonFancyModifier(40, 40))
-    .backgroundColor(Color.Transparent)
-    .onClick(() => {
-      this.pipStateChange()
-    })
-
-    // 2. 视频标题 (占据中间主要空间)
+  @Builder
+  VideoTitle() {
     Text(VideoInfoUtil.getVideoTitle(this.titleOverride ?? this.player.nowPlaying?.title,
-            this.player.nowPlaying?.format ?? ''))
+      this.player.nowPlaying?.format ?? ''))
       .fontSize(23)
       .fontWeight(FontWeight.Medium)
       .maxLines(1)
@@ -85,137 +216,164 @@ export struct VideoTopComponent {
       .width(HiCar.enabled ?
         Math.min(160, HiCarLayout.controlWidth(this.player.screenWidth - HiCar.leftInset - HiCar.rightInset)) :
         undefined)
+  }
 
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph($r('sys.symbol.barrage_setting'))
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor(['#f0f0f0'])
-        .opacity(0.8)
+  @Builder
+  PictureInPictureButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon($r('sys.symbol.rectangle_portrait_filled_on_rectangle_portrait'),
+        PlayerControlId.PICTURE_IN_PICTURE, inOverflow)
     }
-    .accessibilityText($r('app.string.local_danmaku'))
-    .attributeModifier(new ButtonFancyModifier(40, 40))
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 40, 40))
     .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.PICTURE_IN_PICTURE))
+    .onClick(() => {
+      if (inOverflow) {
+        this.moreVisible = false
+      }
+      this.pipStateChange()
+    })
+  }
+
+  @Builder
+  DanmakuButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon($r('sys.symbol.barrage_setting'), PlayerControlId.DANMAKU, inOverflow)
+    }
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 40, 40))
+    .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.DANMAKU))
     .bindMenu(this.danmakuMenuBuilder, {
-      onWillAppear: () => this.onControlsOverlay('danmaku-menu', true),
-      onDidDisappear: () => this.onControlsOverlay('danmaku-menu', false),
+      onWillAppear: () => this.updateControlOverlay('danmaku-menu', true, inOverflow),
+      onDidDisappear: () => this.updateControlOverlay('danmaku-menu', false, inOverflow),
       systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
         style: uiMaterial.ImmersiveStyle.THICK
       }) : undefined
     })
+  }
 
-    // 3. 字幕按钮
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph(this.isAnySubtitleActive ?
-        $r('sys.symbol.textformat_size_square_fill') : $r('sys.symbol.textformat_size_square'))
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor(['#f0f0f0'])
-        .opacity(0.8)
+  @Builder
+  SubtitleButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon(this.isAnySubtitleActive ? $r('sys.symbol.textformat_size_square_fill') :
+        $r('sys.symbol.textformat_size_square'), PlayerControlId.SUBTITLES, inOverflow)
     }
-    .attributeModifier(new ButtonFancyModifier(40, 40))
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 40, 40))
     .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.SUBTITLES))
     .onClick(() => this.onKeyboardSubtitleMenuChange(!this.keyboardSubtitleMenuVisible))
-    .bindMenu(this.keyboardSubtitleMenuVisible, this.subtitlePanelComponent, {
-      onWillAppear: () => this.onControlsOverlay('subtitle-menu', true),
+    .bindMenu(this.keyboardSubtitleMenuVisible && (!inOverflow || this.moreAppeared), this.subtitlePanelComponent, {
+      onWillAppear: () => this.updateControlOverlay('subtitle-menu', true, inOverflow),
       onDidDisappear: () => {
         this.onKeyboardSubtitleMenuChange(false)
-        this.onControlsOverlay('subtitle-menu', false)
+        this.updateControlOverlay('subtitle-menu', false, inOverflow)
+        if (inOverflow && this.openedMoreForSubtitle) {
+          this.moreVisible = false
+        }
       },
       systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
         style: uiMaterial.ImmersiveStyle.THICK
       }) : undefined
     })
+  }
 
-    if (this.player.videoTracks.tracks.length > 1) {
-      Button({ type: ButtonType.Circle, stateEffect: false }) {
-        SymbolGlyph($r('sys.symbol.video'))
-          .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-          .fontColor(['#f0f0f0'])
-          .opacity(0.8)
-      }
-      .accessibilityText($r('app.string.video_track'))
-      .attributeModifier(new ButtonFancyModifier(40, 40))
-      .backgroundColor(Color.Transparent)
-      .bindMenu(this.videoTrackMenuBuilder, {
-        onWillAppear: () => {
-          this.onControlsOverlay('video-track-menu', true)
-          const player = this.player
-          player.videoTracks.refresh().catch(() => {
-            if (this.player === player) {
-              ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.video_tracks_read_failed').id))
-            }
-          })
-        },
-        onDidDisappear: () => this.onControlsOverlay('video-track-menu', false),
-        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-          style: uiMaterial.ImmersiveStyle.THICK
-        }) : undefined
-      })
+  @Builder
+  VideoTrackButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon($r('sys.symbol.video'), PlayerControlId.VIDEO_TRACK, inOverflow)
     }
-
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph($r('sys.symbol.opticaldisc'))
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor(['#f0f0f0'])
-        .opacity(0.8)
-    }
-    .attributeModifier(new ButtonFancyModifier(40, 40))
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 40, 40))
     .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.VIDEO_TRACK))
+    .bindMenu(this.videoTrackMenuBuilder, {
+      onWillAppear: () => {
+        this.updateControlOverlay('video-track-menu', true, inOverflow)
+        const player = this.player
+        player.videoTracks.refresh().catch(() => {
+          if (this.player === player) {
+            ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.video_tracks_read_failed').id))
+          }
+        })
+      },
+      onDidDisappear: () => this.updateControlOverlay('video-track-menu', false, inOverflow),
+      systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+        style: uiMaterial.ImmersiveStyle.THICK
+      }) : undefined
+    })
+  }
+
+  @Builder
+  AudioTrackButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon($r('sys.symbol.opticaldisc'), PlayerControlId.AUDIO_TRACK, inOverflow)
+    }
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 40, 40))
+    .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.AUDIO_TRACK))
     .bindMenu(this.audioTrackMenuBuilder,
       {
-        onWillAppear: () => this.onControlsOverlay('audio-menu', true),
-        onDidDisappear: () => this.onControlsOverlay('audio-menu', false),
+        onWillAppear: () => this.updateControlOverlay('audio-menu', true, inOverflow),
+        onDidDisappear: () => this.updateControlOverlay('audio-menu', false, inOverflow),
         systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
           style: uiMaterial.ImmersiveStyle.THICK
         }) : undefined
       })
+  }
 
-    if (this.player.hasChapterSupport() && this.player.chapterList.length > 0) {
-      Button({ type: ButtonType.Circle, stateEffect: false }) {
-        SymbolGlyph($r('sys.symbol.list_bullet'))
-          .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-          .fontColor(['#f0f0f0'])
-          .opacity(0.8)
-      }
-      .attributeModifier(new ButtonFancyModifier(40, 40))
-      .backgroundColor(Color.Transparent)
-      .bindMenu(this.chapterMenuBuilder,
-        {
-          onWillAppear: () => this.onControlsOverlay('chapter-menu', true),
-          onDidDisappear: () => this.onControlsOverlay('chapter-menu', false),
-          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-            style: uiMaterial.ImmersiveStyle.THICK
-          }) : undefined
-        })
+  @Builder
+  ChaptersButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon($r('sys.symbol.list_bullet'), PlayerControlId.CHAPTERS, inOverflow)
     }
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 40, 40))
+    .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.CHAPTERS))
+    .bindMenu(this.chapterMenuBuilder,
+      {
+        onWillAppear: () => this.updateControlOverlay('chapter-menu', true, inOverflow),
+        onDidDisappear: () => this.updateControlOverlay('chapter-menu', false, inOverflow),
+        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+          style: uiMaterial.ImmersiveStyle.THICK
+        }) : undefined
+      })
+  }
 
-    // 5. 屏幕扩展选择器 (仅在横屏显示)
-    if (this.player.screenWidth > this.player.screenHeight) {
-      // Use the same menu lifecycle as other controls; Select has no popup lifecycle callbacks.
-      Button({ type: ButtonType.Normal, stateEffect: true }) {
+  @Builder
+  AspectButton(inOverflow: boolean) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      if (inOverflow) {
+        PlayerControlOverflowValue(PlayerControlId.ASPECT,
+          this.player.selectedText?.startsWith('自定义比例:') ? '自定义比例' : this.player.selectedText)
+      } else {
         Text(this.player.selectedText?.startsWith('自定义比例:') ? '自定义比例' : this.player.selectedText)
           .fontSize(18).fontWeight(FontWeight.Medium).fontColor($r('sys.color.white'))
       }
-      .attributeModifier(new ButtonFancyModifier(80, 40))
-      .backgroundColor(Color.Transparent)
-      .bindMenu(this.aspectMenuBuilder, {
-        onWillAppear: () => this.onControlsOverlay('aspect-menu', true),
-        onDidDisappear: () => this.onControlsOverlay('aspect-menu', false),
-        systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-          style: uiMaterial.ImmersiveStyle.THICK
-        }) : undefined
-      })
     }
-
-    // 6. 旋转锁定按钮
-    Button({ type: ButtonType.Circle, stateEffect: false }) {
-      SymbolGlyph(this.lockRotation ? $r('sys.symbol.lock_fill') : $r('sys.symbol.rotate_left'))
-        .attributeModifier(new SymbolGlyphFancyModifier(23, '', ''))
-        .fontColor(['#f0f0f0'])
-        .opacity(0.8)
-    }
-    .attributeModifier(new ButtonFancyModifier(35, 40))
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 80, 40))
     .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.ASPECT))
+    .bindMenu(this.aspectMenuBuilder, {
+      onWillAppear: () => this.updateControlOverlay('aspect-menu', true, inOverflow),
+      onDidDisappear: () => this.updateControlOverlay('aspect-menu', false, inOverflow),
+      systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+        style: uiMaterial.ImmersiveStyle.THICK
+      }) : undefined
+    })
+  }
+
+  @Builder
+  RotationLockButton(inOverflow: boolean) {
+    Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
+      PlayerControlButtonIcon(this.lockRotation ? $r('sys.symbol.lock_fill') : $r('sys.symbol.rotate_left'),
+        PlayerControlId.ROTATION_LOCK, inOverflow)
+    }
+    .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 35, 40))
+    .backgroundColor(Color.Transparent)
+    .accessibilityText(playerControlLabel(PlayerControlId.ROTATION_LOCK))
     .onClick(async () => {
+      if (inOverflow) {
+        this.moreVisible = false
+      }
       await this.onLockRotationClick()
     })
   }
