@@ -137,11 +137,17 @@ export class HdsGL {
 }
 
 export class LightMaterialModifier implements AttributeModifier<CommonAttribute> {
+  private applyShadow: boolean
+
+  constructor(applyShadow: boolean = true) {
+    this.applyShadow = applyShadow
+  }
+
   applyNormalAttribute(instance: CommonAttribute): void {
     if (MaterialCapability.arkUISupported && MaterialCapability.hdsSupported) {
       instance.systemMaterial(new uiMaterial.ImmersiveMaterial({
         style: uiMaterial.ImmersiveStyle.THIN,
-        applyShadow: true,
+        applyShadow: this.applyShadow,
         interactive: true,
         lightEffect: {},
       }))

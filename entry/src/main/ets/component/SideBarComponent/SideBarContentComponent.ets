@@ -22,6 +22,7 @@ import { IMenuItem } from '../../interfaces/IMenuItemInterface'
 import NavigationAddress from '../../common/NavigationCommon'
 import Preferences from '../../database/Preferences'
 import { XAnimation } from '../../utils/AnimationUtil'
+import HomeSidebarLayout from '../../utils/HomeSidebarLayout'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
 import { HiCar } from '../../utils/HiCarUtil'
 import { PathUtils } from '../../utils/PathUtils'
@@ -37,6 +38,7 @@ import { MaterialCapability } from '../../common/MaterialCapability'
 @ComponentV2
 export struct SideBarContentComponent {
   @Consumer() libraryKeyboard: LibraryKeyboard = new LibraryKeyboard()
+  @Require @Param sidebarWidth: number = HomeSidebarLayout.minWidth
   @Param sideBarController: SideBarController = new SideBarController()
   @Param pathStack: NavPathStack = new NavPathStack()
   @Param videoListController: VideoListController = new VideoListController()
@@ -181,25 +183,33 @@ export struct SideBarContentComponent {
   }
 
   build() {
-    // 保留 SideBarContainer 的原始宽度和开关行为，留白仅在侧栏内部布局。
     Column() {
       this.SidebarCard()
     }
-    .width('100%')
+    .width(this.sidebarWidth)
     .height('100%')
+    .clip(true)
+    .translate({ x: this.sideBarController.isShow ? 0 : -this.sidebarWidth })
+    .animation({
+      duration: this.sideBarController.mode === SideBarContainerType.Embed ? HomeSidebarLayout.embedAnimationDuration : 0,
+      curve: Curve.Ease
+    })
     .padding({
       left: 12,
-      right: 12,
+      right: this.sideBarController.mode === SideBarContainerType.Embed ? 8 : 12,
       // HiCar 的系统区域已在首页容器避让，侧栏只留自身边距。
       top: HiCar.enabled ? 12 : SafeHeight.topSafeHeight + 12,
       bottom: HiCar.enabled ? 0 : SafeHeight.bottomSafeHeight
     })
     .backgroundColor(Color.Transparent)
-    .enabled(!this.folderDeleting)
+    .enabled(this.sideBarController.isShow && !this.folderDeleting)
+    .accessibilityLevel(this.sideBarController.isShow ? 'auto' : 'no-hide-descendants')
     .transition(TransitionEffect.translate({ x: -300 })
       .combine(TransitionEffect.OPACITY)
       .animation(XAnimation.getAnimationCurve()))
-    .visibility(this.sideBarController.visibility)
+    // 嵌入式侧栏收起时仍绘制滑出帧，超出首页内容区的部分由父容器裁剪。
+    .visibility(this.sideBarController.mode === SideBarContainerType.Embed ? Visibility.Visible :
+      this.sideBarController.visibility)
     // 账号弹层只绑定一次，不随滚动或分页销毁。
     .bindSheet(this.isLogin, userLoginBuilder(() => {
       this.isLogin = false

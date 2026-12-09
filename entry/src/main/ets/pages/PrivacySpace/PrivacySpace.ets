@@ -6,7 +6,7 @@ import SelectFileUtil from '../../utils/SelectFileUtil'
 import { VideoDataSource } from '../../utils/DataUtil'
 import ToolsUtil from '../../utils/ToolsUtil'
 import DataSyncUtil from '../../utils/DataSyncUtil'
-import { uiMaterial, UIUtils } from '@kit.ArkUI'
+import { Binding, uiMaterial, UIUtils } from '@kit.ArkUI'
 import { VideoDetailSheetBuilder } from '../../component/Dialog/VideoDetailDialog'
 import Preferences from '../../database/Preferences'
 import PrivacySpaceUtil from '../../utils/PrivacySpaceUtil'
@@ -25,15 +25,11 @@ import { InfoConfirmDialog } from '../../component/Dialog/InfoConfirmDialog'
 import { ImportSelectDialog } from '../../component/Dialog/ImportSelectDialog'
 import { ImportProgressBuilder } from '../../component/VideoItemComponent/ImportProgressBuilder'
 import VideoCardItem from '../../component/VideoItemComponent/VideoCardItemComponent'
-import { ListDisplayMode } from '../../common/enum/DisplayMode'
+import { CoverLayoutMode, ListDisplayMode } from '../../common/enum/DisplayMode'
 import { SortField } from '../../common/enum/SortField'
 import ShareUtil from '../../utils/ShareUtil'
 import { Privacy, PrivacySecureUtil, SafeHeight, Setting } from '../../utils/ObservedUtil'
-import {
-  DELAY_JUMP_TO_PLAYER,
-  NO_BLUR_AMOUNT,
-  PRIVACY_BACKGROUND_BLUR_AMOUNT
-} from '../../common/Constants'
+import { DELAY_JUMP_TO_PLAYER, NO_BLUR_AMOUNT, PRIVACY_BACKGROUND_BLUR_AMOUNT } from '../../common/Constants'
 import VideoOperateUtil from '../../utils/VideoOperateUtil'
 import { VideoItemPreviewBuilder } from '../../component/VideoItemComponent/VideoItemPreviewBuilder'
 import { HdsNavDestination, HideMode } from '@kit.UIDesignKit'
@@ -46,7 +42,7 @@ import {
 } from '../../component/VideoItemComponent/VideoAlphabetIndexerBuilder'
 import VideoListItem from '../../component/VideoItemComponent/VideoListItemComponent'
 import { VideoListController } from '../../controller/VideoListController'
-import { VIDEO_SORT_MENU_ITEMS, SortMenuBuilder } from '../../component/common/SortMenuComponent'
+import { SortMenuBuilder, VIDEO_SORT_MENU_ITEMS } from '../../component/common/SortMenuComponent'
 
 import { PrivacySpaceSettingsBuilder } from '../../component/PrivacySpaceComponent/PrivacySpaceSettingComponent'
 import { PrivacyAuthMode } from '../../common/enum/PrivacyAuthMode'
@@ -63,20 +59,32 @@ import PrivacyBatchDeleteUtil from '../../utils/PrivacyBatchDeleteUtil'
 import { MediaBatchProgress, MediaBatchResult } from '../../interfaces/MediaBatchInterface'
 import PrivacyFolderUtil, { PrivacyFolderState } from '../../utils/PrivacyFolderUtil'
 import FolderHierarchy from '../../utils/FolderHierarchy'
-import FolderDirectory from '../../utils/FolderDirectory'
+import FolderDirectory, { DirectoryEntry } from '../../utils/FolderDirectory'
+import {
+  DirectoryFolderBadge,
+  DirectoryFolderCoverImages
+} from '../../component/VideoItemComponent/DirectoryFolderCover'
 import { AddFileFolderNameDialog } from '../../component/Dialog/AddFileFolderNameDialog'
 import { FolderPickerDialog } from '../../component/Dialog/FolderPickerDialog'
 import { MaterialCapability } from '../../common/MaterialCapability'
 import {
-  LIBRARY_CARD_RADIUS, LIBRARY_LIST_GAP, LIBRARY_PAGE_GUTTER, LibraryEmptyState,
+  LIBRARY_CARD_RADIUS,
+  LIBRARY_PAGE_GUTTER,
+  LibraryEmptyState,
   libraryTitleBar
 } from '../../component/common/LibraryPageComponents'
-
 import {
-  DIRECTORY_BAR_HEIGHT, DirectoryBarItem, DirectoryBreadcrumb, DirectoryFolderTab
+  DIRECTORY_BAR_HEIGHT,
+  DirectoryBarItem,
+  DirectoryBreadcrumb,
+  DirectoryFolderTab,
+  DirectoryViewSwitch
 } from '../../component/common/DirectoryBar'
 
 const TAG = 'PrivacySpace'
+const SEARCH_ROW_HEIGHT = 56
+const DIRECTORY_TOOLBAR_GAP = 4
+const ALL_VIDEOS_TOP_OFFSET = 12
 
 interface PrivacyAuthOption {
   mode: PrivacyAuthMode
@@ -85,6 +93,7 @@ interface PrivacyAuthOption {
 
 @ComponentV2
 export struct PrivacySpace { // 隐私空间页
+  @Param @Require homeVideoListController: VideoListController
   @Local privacyState: PrivacySecureUtil = Privacy
   @Local videoDataSource: VideoDataSource = new VideoDataSource([])
   @Local video_meta_data_encryption: VideoMetadata[] = []
@@ -92,7 +101,7 @@ export struct PrivacySpace { // 隐私空间页
   @Local privateFolders: FileFolder[] = []
   @Local childFolders: FileFolder[] = []
   @Local folderPath: FileFolder[] = []
-  @Local currentFolderDate: string = PrivacyFolderUtil.ALL
+  @Local currentFolderDate: string = ''
   @Local currentFolderVideoCount: number = 0
   @Local folderWorking: boolean = false
   @Local folderDataReady: boolean = true
@@ -166,36 +175,33 @@ export struct PrivacySpace { // 隐私空间页
   @Provider('videoListController') privacyVideoListController: VideoListController =
     new VideoListController()
   @Local isPresent: boolean = false
-  @Local privacyAuthOptions: PrivacyAuthOption[] = []
-  @Local privacyAuthSelected: number = 0
   importSelectDialog: CustomDialogController = new CustomDialogController({
     builder: ImportSelectDialog({
       onImportVideo: async () => {
         this.isPresent = false
-        const target = this.privateFolders.find(folder => folder.date === this.currentFolderDate) ?? null
+        const target = this.currentFolder ?? null
         await this.toMetaData(await SelectFileUtil.selectFromFileManager("video"), target)
       },
       onImportAlbum: async () => {
         this.isPresent = false
-        const target = this.privateFolders.find(folder => folder.date === this.currentFolderDate) ?? null
+        const target = this.currentFolder ?? null
         await this.toMetaData(await SelectFileUtil.selectFromFileManager("album"), target)
       },
       onImportMusic: async () => {
         this.isPresent = false
-        const target = this.privateFolders.find(folder => folder.date === this.currentFolderDate) ?? null
+        const target = this.currentFolder ?? null
         await this.toMetaData(await SelectFileUtil.selectFromFileManager("audio"), target)
       }
     }), cornerRadius: 20, systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
       style: uiMaterial.ImmersiveStyle.ULTRA_THICK
     }) : undefined
   })
+  @Local privacyAuthOptions: PrivacyAuthOption[] = []
+  @Local privacyAuthSelected: number = 0
   searchController: SearchController = new SearchController()
   @Local showDetailSheet: boolean = false
   @Local detailMetadata: VideoMetadata | undefined = undefined
   @Local HoldingHand: motion.HoldingHandStatus | null = null
-  private holdingHandCallback: Callback<motion.HoldingHandStatus> = (status: motion.HoldingHandStatus): void => {
-    this.HoldingHand = status
-  }
   batchDeleteConfirmDialog: CustomDialogController = new CustomDialogController({
     builder: InfoConfirmDialog({
       textInfo: $r('app.string.delete_selected_videos_permanent'),
@@ -230,6 +236,59 @@ export struct PrivacySpace { // 隐私空间页
   private waterFlowScroller: ListScroller = new ListScroller()
   private searchSortVersion: number = 0
 
+  @Computed
+  get directoryBreadcrumbItems(): DirectoryBarItem[] {
+    const items: DirectoryBarItem[] = [
+      { id: '', title: $r('app.string.root_folder'), count: this.currentFolderVideoCount }
+    ]
+    this.folderPath.forEach((folder: FileFolder) => {
+      items.push({
+        id: folder.date,
+        title: folder.name,
+        count: folder.video_list.length,
+        menu: (_response: ResponseType) => this.FolderMenuBuilder(folder)
+      })
+    })
+    return items
+  }
+
+  @Computed
+  get directoryMode(): boolean {
+    return this.homeVideoListController.directoryMode && this.folderDataReady
+  }
+
+  @Computed
+  get useWaterFlow(): boolean {
+    return Setting.listDisplayMode === ListDisplayMode.CARD_DISPLAY ||
+      (!this.directoryMode && Setting.listDisplayMode === ListDisplayMode.GRID_DISPLAY)
+  }
+
+  @Computed
+  get directoryIndex(): FolderDirectory {
+    return FolderDirectory.forLibrary(this.privateFolders)
+  }
+
+  @Computed
+  get directoryEntries(): DirectoryEntry[] {
+    return [
+      ...(this.directoryMode ? this.childFolders.map(folder => new DirectoryEntry(folder)) : []),
+      ...this.videoDataSource.data.map(video => new DirectoryEntry(undefined, video))
+    ]
+  }
+
+  @Computed
+  get currentFolder(): FileFolder | undefined {
+    return this.directoryMode ? this.directoryIndex.folder(this.currentFolderDate) : undefined
+  }
+
+  private get showAlphabetIndexer(): boolean {
+    return this.currentSortField === SortField.NAME && this.pinyinSort && this.activeAlphabet.length > 0
+  }
+
+  private get indexerOnLeft(): boolean {
+    return IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand)
+  }
+
   @Builder
   FolderMenuBuilder(folder: FileFolder) {
     Menu() {
@@ -239,106 +298,6 @@ export struct PrivacySpace { // 隐私空间页
     }
     .attributeModifier(new MenuFancyModifier())
     .enabled(!this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady)
-  }
-
-  @Computed
-  get directoryBreadcrumbItems(): DirectoryBarItem[] {
-    const items: DirectoryBarItem[] = [
-      { id: '', title: $r('app.string.root_folder'), count: this.currentFolderVideoCount }
-    ]
-    this.folderPath.forEach((folder: FileFolder) => {
-      items.push(this.directoryFolderItem(folder))
-    })
-    return items
-  }
-
-  private directoryFolderItem(folder: FileFolder): DirectoryBarItem {
-    return {
-      id: folder.date,
-      title: folder.name,
-      count: folder.video_list.length,
-      menu: (_response: ResponseType) => this.FolderMenuBuilder(folder)
-    }
-  }
-
-  @Builder
-  FolderNavigationBuilder() {
-    Column({ space: 6 }) {
-      Row({ space: 8 }) {
-        DirectoryFolderTab({
-          item: { id: PrivacyFolderUtil.ALL, title: $r('app.string.privacy_all_videos'), count: this.allVideos.length },
-          current: this.currentFolderDate === PrivacyFolderUtil.ALL,
-          enabled: true,
-          onSelect: () => this.openFolder(PrivacyFolderUtil.ALL)
-        })
-        Row() {
-          DirectoryBreadcrumb({
-            scroller: this.directoryScroller,
-            items: this.directoryBreadcrumbItems,
-            currentId: this.currentFolderDate,
-            enabled: true,
-            onSelect: (id: string) => this.openFolder(id)
-          })
-        }.layoutWeight(1)
-      }.padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER }).width('100%')
-
-      if (this.childFolders.length > 0 && this.folderDataReady) {
-        List({ space: 8 }) {
-          Repeat<FileFolder>(this.childFolders)
-            .each((entry: RepeatItem<FileFolder>) => {
-              ListItem() {
-                DirectoryFolderTab({
-                  item: this.directoryFolderItem(entry.item),
-                  current: this.currentFolderDate === entry.item.date,
-                  enabled: true,
-                  onSelect: () => this.openFolder(entry.item.date)
-                })
-              }
-            })
-            .key((folder: FileFolder) => folder.date)
-            .virtualScroll()
-        }
-        .listDirection(Axis.Horizontal)
-        .height(DIRECTORY_BAR_HEIGHT)
-        .width('100%')
-        .alignListItem(ListItemAlign.Center)
-        .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
-        .scrollBar(BarState.Off)
-      }
-    }
-    .enabled(!this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady)
-    .padding({ top: 6, bottom: 8 }).width('100%')
-  }
-
-  private openPrivacySettings(): void {
-    const options: PrivacyAuthOption[] = []
-    if (canIUse('SystemCapability.UserIAM.UserAuth.Core')) {
-      if (BiometricAccessUtil.checkAuthTypeSupported(userAuth.UserAuthType.FACE)) {
-        options.push({ mode: PrivacyAuthMode.FACE, label: $r('app.string.privacy_auth_mode_face') })
-      }
-      if (BiometricAccessUtil.checkAuthTypeSupported(userAuth.UserAuthType.FINGERPRINT)) {
-        options.push({ mode: PrivacyAuthMode.FINGERPRINT, label: $r('app.string.privacy_auth_mode_fingerprint') })
-      }
-    }
-    options.push({ mode: PrivacyAuthMode.PASSWORD, label: $r('app.string.privacy_auth_mode_password') })
-    const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
-    const selected = options.findIndex(option => option.mode === authMode)
-    this.privacyAuthOptions = options
-    this.privacyAuthSelected = selected >= 0 ? selected : options.length - 1
-    this.isPresent = true
-  }
-
-  private changePrivacyAuthMode(index: number): void {
-    const option = this.privacyAuthOptions[index]
-    if (option) {
-      try {
-        Preferences.savePrivacyAuthMode(PathUtils.appContext!, option.mode)
-        this.privacyAuthSelected = index
-      } catch (error) {
-        salmonLogger.addLog(TAG, `保存隐私空间进入方式失败: ${error}`, true)
-        ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.privacy_auth_mode_save_failed').id))
-      }
-    }
   }
 
   @Builder
@@ -359,7 +318,7 @@ export struct PrivacySpace { // 隐私空间页
 
   @Builder
   SearchBuilder() {
-    Row({ space: 10 }) {
+    Row({ space: 15 }) {
       SearchFieldBuilder({
         controller: this.searchController,
         searchValue: UIUtils.makeBinding<string>(() => this.searchValue, (v: string) => {
@@ -414,7 +373,9 @@ export struct PrivacySpace { // 隐私空间页
         }
       }
     }
-    .width('95%')
+    .width('100%')
+    .height(SEARCH_ROW_HEIGHT)
+    .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
     .justifyContent(FlexAlign.Start)
     .reverse(IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand))
     .animation({ duration: 300, curve: Curve.Ease })
@@ -578,8 +539,7 @@ export struct PrivacySpace { // 隐私空间页
       (totalItems: number) => {
         this.totalItems = totalItems
       },
-      fileFolder === undefined ? this.privateFolders.find(folder => folder.date === this.currentFolderDate) :
-        fileFolder ?? undefined,
+      fileFolder === undefined ? this.currentFolder : fileFolder ?? undefined,
       () => {
         if (this.pageActive) {
           this.refreshLibrary()
@@ -591,6 +551,15 @@ export struct PrivacySpace { // 隐私空间页
   @Monitor('multipleChooseState')
   onMultipleChooseStateChanged() {
     this.privacyVideoListController.multipleChooseState = this.multipleChooseState
+  }
+
+  @Monitor('directoryMode')
+  onDirectoryModeChanged(): void {
+    if (this.pageActive) {
+      this.closeMultipleChoose()
+      void this.applySearch()
+      this.scrollToDirectoryStart()
+    }
   }
 
   onKnockFilesReceived(_mon: IMonitor): void {
@@ -647,19 +616,10 @@ export struct PrivacySpace { // 隐私空间页
     await this.runBatchOperation('delete', [date])
   }
 
-  private get showAlphabetIndexer(): boolean {
-    return this.currentSortField === SortField.NAME && this.pinyinSort && this.activeAlphabet.length > 0
-  }
-
-  private get indexerOnLeft(): boolean {
-    return IntellectualGripPostureUtil.isLeftHoldHand(this.HoldingHand)
-  }
-
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
   build() {
     HdsNavDestination() {
       Column() {
-        this.FolderNavigationBuilder()
         if (this.batchWorking) {
           ImportProgressBuilder({
             processedItems: this.processedItems,
@@ -686,185 +646,62 @@ export struct PrivacySpace { // 隐私空间页
             failedCount: this.failedCount
           })
         }
-        if (this.video_meta_data_encryption.length == 0 && !this.loading) {
+        if (this.directoryMode) {
+          this.DirectoryHeaderBuilder()
+        }
+        if (this.directoryEntries.length === 0 && !this.loading) {
           LibraryEmptyState({
-            icon: $r('sys.symbol.lock'),
-            title: this.searchValue.trim() ? $r('app.string.no_matching_video') : $r('app.string.nothing'),
+            title: this.searchValue.trim() ?
+              (this.directoryMode ? $r('app.string.directory_search_empty') : $r('app.string.no_matching_video')) :
+              (this.directoryMode ? $r('app.string.directory_empty') : $r('app.string.nothing')),
             description: this.searchValue.trim() ? undefined : $r('app.string.privacy_space_info')
           })
         } else {
-          Stack({
-            alignContent: this.indexerOnLeft ? Alignment.TopStart : Alignment.TopEnd
-          }) {
+          Stack({ alignContent: this.indexerOnLeft ? Alignment.TopStart : Alignment.TopEnd }) {
             Row() {
-              if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
-                List({ scroller: this.listScroller, space: LIBRARY_LIST_GAP }) {
-                  Repeat<VideoMetadata>(this.videoDataSource.data)
-                    .each((repeatItem: RepeatItem<VideoMetadata>) => {
-                      ListItem() {
-                        VideoListItem({
-                          item: repeatItem.item,
-                          delMultipleList: this.delMultipleList
-                        })
-                      }
-                      .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
-                        $r('app.color.list_item_background'))
-                      .borderRadius(LIBRARY_CARD_RADIUS)
-                      .width('100%')
-                      .height('auto')
-                      .onClick(async () => {
-                        if (this.batchWorking) {
-                          return
-                        }
-                        if (this.multipleChooseState === Visibility.Visible) {
-                          if (this.delMultipleList.some(v => v.date === repeatItem.item.date)) {
-                            this.delMultipleList = this.delMultipleList.filter(v => v.date !== repeatItem.item.date)
-                          } else {
-                            this.delMultipleList = [...this.delMultipleList, repeatItem.item]
-                          }
-                        } else {
-                          await this.clickItem(repeatItem.item)
-                        }
-                      })
-                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
-                        {
-                          preview: VideoItemPreviewBuilder(repeatItem.item),
-                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                          layoutRegionMargin: {
-                            left: 16,
-                            right: 16,
-                            top: 16,
-                            bottom: 4
-                          },
-                          hapticFeedbackMode: HapticFeedbackMode.ENABLED,
-                          mask: true,
-                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                          }) : undefined
-                        })
-                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
-                        {
-                          preview: VideoItemPreviewBuilder(repeatItem.item),
-                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                          layoutRegionMargin: {
-                            left: 16,
-                            right: 16,
-                            top: 16,
-                            bottom: 4
-                          },
-                          mask: true,
-                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                          }) : undefined
-                        })
-                      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-                      .transition(TransitionEffect.OPACITY.animation({ duration: 150, curve: Curve.Sharp }))
-                      .swipeAction({
-                        end: this.itemEnd(repeatItem.item),
-                        edgeEffect: SwipeEdgeEffect.Spring
-                      })
-                    })
-                    .key((item: VideoMetadata, _index: number) => item.date + item.title + item.last_play +
-                      item.size.toString() + item.time)
+              if (this.useWaterFlow) {
+                WaterFlow({ scroller: this.waterFlowScroller, layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW }) {
+                  Repeat<DirectoryEntry>(this.directoryEntries)
+                    .each((entry: RepeatItem<DirectoryEntry>) => this.DirectoryFlowItem(entry))
+                    .template('folder', (entry: RepeatItem<DirectoryEntry>) => this.DirectoryFlowItem(entry))
+                    .template('video', (entry: RepeatItem<DirectoryEntry>) => this.DirectoryFlowItem(entry))
+                    .templateId((entry: DirectoryEntry) => entry.folder ? 'folder' : 'video')
+                    .key((entry: DirectoryEntry) => entry.key)
                     .virtualScroll()
                 }
                 .clip(false)
-                .lanes(this.list_line)
-                .width('100%')
-                .layoutWeight(1)
-                .contentEndOffset(SafeHeight.bottomSafeHeight)
-                .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
-                .height('100%')
-                .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
-                .chainAnimation(true)
-                .scrollBar(BarState.Off)
-                .onScrollIndex((start: number, _end: number, _center: number) => {
-                  if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-                    this.updateIndexerOnScroll(start)
-                  }
-                })
-              } else {
-                WaterFlow({ scroller: this.waterFlowScroller, layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW }) {
-                  Repeat<VideoMetadata>(this.videoDataSource.data)
-                    .each((repeatItem: RepeatItem<VideoMetadata>) => {
-                      FlowItem() {
-                        VideoCardItem({
-                          item: repeatItem.item,
-                          delMultipleList: this.delMultipleList
-                        }).width('100%')
-                      }
-                      .backgroundColor(Setting.listItemBackgroundBlur ? undefined :
-                        (Setting.backgroundImageSrc.length > 0 ?
-                          $r('app.color.start_window_background_blur') :
-                          $r('app.color.list_item_background')))
-                      .borderRadius(LIBRARY_CARD_RADIUS)
-                      .width('100%')
-                      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
-                      .onClick(async () => {
-                        if (this.batchWorking) {
-                          return
-                        }
-                        if (this.multipleChooseState === Visibility.Visible) {
-                          if (this.delMultipleList.some(v => v.date === repeatItem.item.date)) {
-                            this.delMultipleList = this.delMultipleList.filter(v => v.date !== repeatItem.item.date)
-                          } else {
-                            this.delMultipleList = [...this.delMultipleList, repeatItem.item]
-                          }
-                        } else {
-                          await this.clickItem(repeatItem.item)
-                        }
-                      })
-                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.LongPress,
-                        {
-                          preview: VideoItemPreviewBuilder(repeatItem.item),
-                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                          layoutRegionMargin: {
-                            left: 16,
-                            right: 16,
-                            top: 16,
-                            bottom: 4
-                          },
-                          hapticFeedbackMode: HapticFeedbackMode.ENABLED,
-                          mask: true,
-                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                          }) : undefined
-                        })
-                      .bindContextMenu(this.MenuBuilder(repeatItem.item), ResponseType.RightClick,
-                        {
-                          preview: VideoItemPreviewBuilder(repeatItem.item),
-                          previewAnimationOptions: { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] },
-                          layoutRegionMargin: {
-                            left: 16,
-                            right: 16,
-                            top: 16,
-                            bottom: 4
-                          },
-                          mask: true,
-                          systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
-                            style: uiMaterial.ImmersiveStyle.ULTRA_THICK,
-                          }) : undefined
-                        })
-                    })
-                    .key((item: VideoMetadata, _index: number) => item.date + item.title + item.last_play +
-                      item.size.toString() + item.time)
-                    .virtualScroll()
-                }
                 .columnsTemplate('1fr '.repeat(this.list_line).trim())
                 .columnsGap(LIBRARY_PAGE_GUTTER)
                 .rowsGap(LIBRARY_PAGE_GUTTER)
+                .contentStartOffset(this.directoryMode ? 0 : ALL_VIDEOS_TOP_OFFSET)
                 .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
-                .onScrollIndex((first: number) => {
-                  if (this.currentSortField === SortField.NAME && this.pinyinSort) {
-                    this.updateIndexerOnScroll(first)
-                  }
-                })
-                .clip(false)
                 .scrollBar(BarState.Off)
-                .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+                .edgeEffect(EdgeEffect.Spring)
                 .height('100%')
                 .layoutWeight(1)
+                .onScrollIndex((first: number) => this.updateIndexerOnScroll(first))
+              } else {
+                List({ scroller: this.listScroller, space: LIBRARY_PAGE_GUTTER }) {
+                  Repeat<DirectoryEntry>(this.directoryEntries)
+                    .each((entry: RepeatItem<DirectoryEntry>) => this.DirectoryListItem(entry))
+                    .template('folder', (entry: RepeatItem<DirectoryEntry>) => this.DirectoryListItem(entry))
+                    .template('video', (entry: RepeatItem<DirectoryEntry>) => this.DirectoryListItem(entry))
+                    .templateId((entry: DirectoryEntry) => entry.folder ? 'folder' : 'video')
+                    .key((entry: DirectoryEntry) => entry.key)
+                    .virtualScroll()
+                }
+                .clip(false)
+                .lanes(this.list_line, LIBRARY_PAGE_GUTTER)
+                .width('100%')
+                .height('100%')
+                .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
+                .contentStartOffset(this.directoryMode ? 0 : ALL_VIDEOS_TOP_OFFSET)
+                .contentEndOffset(SafeHeight.bottomSafeHeight)
+                .scrollBar(BarState.Off)
+                .edgeEffect(EdgeEffect.Spring)
+                .layoutWeight(1)
+                .onScrollIndex((first: number) => this.updateIndexerOnScroll(first))
               }
 
               if (this.showAlphabetIndexer) {
@@ -872,9 +709,7 @@ export struct PrivacySpace { // 隐私空间页
                   letters: this.activeAlphabet,
                   selected: this.indexerSelected,
                   alignLeft: this.indexerOnLeft,
-                  onSelect: (index: number) => {
-                    this.scrollToLetter(this.activeAlphabet[index])
-                  }
+                  onSelect: (index: number) => this.scrollToLetter(this.activeAlphabet[index])
                 })
               }
             }
@@ -885,8 +720,7 @@ export struct PrivacySpace { // 隐私空间页
 
             if (this.currentSortField !== SortField.NAME || !this.pinyinSort) {
               ScrollBarBuilder({
-                videoListController: Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY ?
-                  this.listScroller : this.waterFlowScroller,
+                videoListController: this.activeDirectoryScroller(),
                 fileFolderLength: 0
               })
             }
@@ -902,9 +736,8 @@ export struct PrivacySpace { // 隐私空间页
       .onAreaChange(async (_oldValue: Area, newValue: Area) => {
         const width = Number(newValue.width)
         const base = Math.floor(width / 500)
-        this.list_line = Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY
-          ? base + 1
-          : base + 2
+        this.list_line = Math.min(Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY ? base + 1 : base + 2,
+          Setting.maxListLine)
       })
       .bindSheet(this.isPresent, this.PrivacySpaceSettingBuilder, {
         detents: [SheetSize.FIT_CONTENT],
@@ -932,9 +765,8 @@ export struct PrivacySpace { // 隐私空间页
       PrivacySpaceUtil.setPrivacyMode(true)
       this.refreshLibrary()
       if (DataSyncUtil.lastPlayVideoIndex >= 0) {
-        const activeScroller = Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY
-          ? this.listScroller : this.waterFlowScroller
-        activeScroller.scrollToIndex(DataSyncUtil.lastPlayVideoIndex)
+        const leadingFolders = this.directoryMode ? this.childFolders.length : 0
+        this.activeDirectoryScroller().scrollToIndex(leadingFolders + DataSyncUtil.lastPlayVideoIndex)
         DataSyncUtil.lastPlayVideoIndex = -1
       }
       const value: string | undefined = AppStorage.get('searchValue')
@@ -978,7 +810,10 @@ export struct PrivacySpace { // 隐私空间页
           }
         }]
       },
-      bottomBuilder: { builder: (): void => this.SearchBuilder() },
+      bottomBuilder: {
+        height: SEARCH_ROW_HEIGHT + DIRECTORY_TOOLBAR_GAP + DIRECTORY_BAR_HEIGHT,
+        builder: (): void => this.DirectoryToolbar()
+      },
     }))
     .backgroundColor($r('app.color.start_window_background'))
     .backgroundImage(
@@ -1004,8 +839,8 @@ export struct PrivacySpace { // 隐私空间页
         this.applySearch()
         return true
       }
-      if (this.currentFolderDate !== PrivacyFolderUtil.ALL && this.currentFolderDate !== '') {
-        this.openFolder(this.privateFolders.find(folder => folder.date === this.currentFolderDate)?.parent_date ?? '')
+      if (this.directoryMode && this.currentFolderDate !== '') {
+        this.openParentFolder()
         return true
       }
       return false
@@ -1021,10 +856,10 @@ export struct PrivacySpace { // 隐私空间页
       IntellectualGripPostureUtil.createHoldingHandStatus(this.holdingHandCallback)
     })
     .dynamicHideTitleBar({
-      hideTitleArea: true,
+      hideTitleArea: false,
       hideBottomBuilder: true,
       hideStatusBar: false,
-      mode: HideMode.SCROLL_UP_TO
+      mode: HideMode.SCROLL_UP_TO_BLEND_SCROLL_UP
     })
     .hideBackButton(false)
     .bindSheet(this.showDetailSheet, this.DetailSheetBuilder, {
@@ -1044,28 +879,287 @@ export struct PrivacySpace { // 隐私空间页
     VideoDetailSheetBuilder(this.detailMetadata)
   }
 
-  @Builder
-  itemEnd(item: VideoMetadata) {
-    Row({ space: 10 }) {
-      Stack().width(10)
-      SymbolGlyph($r('sys.symbol.arrow_right_folder_circle'))
-        .attributeModifier(new SymbolGlyphFancyModifier(28, 40, 40))
-        .onClick(async () => {
-          if (this.batchWorking || this.loading) {
-            return
-          }
-          await SelectFileUtil.exportFile(item!.uri, item!.title, item!.format, PathUtils.appContext!)
-        })
-    }.padding({ left: 16, right: 16 }).justifyContent(FlexAlign.SpaceEvenly)
-  }
-
-  @Monitor('video_meta_data_encryption', 'currentSortField', 'currentSortAsc', 'pinyinSort')
+  @Monitor('directoryEntries', 'currentSortField', 'currentSortAsc', 'pinyinSort')
   onVideoListChanged() {
     if (this.currentSortField === SortField.NAME && this.pinyinSort) {
       this.updateActiveAlphabet()
     } else {
       this.activeAlphabet = []
     }
+  }
+
+  private holdingHandCallback: Callback<motion.HoldingHandStatus> = (status: motion.HoldingHandStatus): void => {
+    this.HoldingHand = status
+  }
+
+  @Builder
+  private FolderCover(folder: Binding<FileFolder>, width: Length, height: Length) {
+    Stack({ alignContent: Alignment.BottomEnd }) {
+      DirectoryFolderCoverImages(UIUtils.makeBinding<string[]>(() => this.directoryIndex.coverDates(folder.value.date)))
+      DirectoryFolderBadge()
+    }
+    .width(width)
+    .height(height)
+    .backgroundColor($r('app.color.search_component_blur'))
+    .borderRadius(LIBRARY_CARD_RADIUS)
+    .clip(true)
+  }
+
+  @Builder
+  private FolderLabels(title: Binding<ResourceStr>, count: Binding<Resource>, header: boolean, list: boolean) {
+    Column({ space: list ? 8 : 6 }) {
+      Text(title.value)
+        .fontSize(header ? 22 : (list ? 16 : 15))
+        .fontWeight(FontWeight.Bold)
+        .fontColor($r('app.color.text_color'))
+        .width('100%')
+        .maxLines(header || list ? 2 : 1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+      Text(count.value)
+        .fontSize(header ? 13 : 12)
+        .fontColor($r('sys.color.font_secondary'))
+        .width('100%')
+        .maxLines(header || list ? 2 : 1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }.alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  private DirectoryHeaderBuilder() {
+    Row({ space: 14 }) {
+      Repeat<FileFolder>(this.currentFolder ? [this.currentFolder] : [])
+        .each((folder: RepeatItem<FileFolder>) => {
+          this.FolderCover(UIUtils.makeBinding<FileFolder>(() => folder.item), 72, 72)
+        })
+        .key((folder: FileFolder) => folder.date)
+      Column() {
+        this.FolderLabels(UIUtils.makeBinding<ResourceStr>(() => this.currentFolder?.name ??
+          $r('app.string.root_folder')),
+          UIUtils.makeBinding<Resource>(() => $r('app.string.directory_item_count', this.currentFolderVideoCount,
+            this.directoryIndex.childFolders(this.currentFolder?.date ?? null).length)), true, false)
+      }.layoutWeight(1)
+    }
+    .width('100%')
+    .height(88)
+    .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER, bottom: LIBRARY_PAGE_GUTTER })
+    .onClick(() => this.openParentFolder())
+  }
+
+  @Builder
+  private DirectoryFolderEntry(folder: Binding<FileFolder>) {
+    if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
+      Row({ space: 16 }) {
+        this.FolderCover(folder, Setting.coverLayout === CoverLayoutMode.VERTICAL_PLATE ? 85 : 110, 110)
+        Column() {
+          this.FolderLabels(UIUtils.makeBinding<ResourceStr>(() => folder.value.name),
+            UIUtils.makeBinding<Resource>(() => $r('app.string.directory_item_count', folder.value.video_list.length,
+              this.directoryIndex.childFolders(folder.value.date).length)), false, true)
+        }.layoutWeight(1)
+      }.width('100%')
+      .backdropBlur(Setting.listItemBackgroundBlur ? 150 : 0)
+      .borderRadius(LIBRARY_CARD_RADIUS)
+    } else {
+      Column({ space: 6 }) {
+        this.FolderCover(folder, '100%', Setting.listDisplayMode === ListDisplayMode.GRID_DISPLAY ? 100 : 200)
+        Column() {
+          this.FolderLabels(UIUtils.makeBinding<ResourceStr>(() => folder.value.name),
+            UIUtils.makeBinding<Resource>(() => $r('app.string.directory_item_count', folder.value.video_list.length,
+              this.directoryIndex.childFolders(folder.value.date).length)), false, false)
+        }.width('100%').padding({ left: 5 })
+      }
+      .width('100%')
+      .padding({ bottom: 12 })
+      .backdropBlur(Setting.listItemBackgroundBlur ? 150 : 0)
+      .borderRadius(LIBRARY_CARD_RADIUS)
+    }
+  }
+
+  @Builder
+  private DirectoryEntryContent(entry: RepeatItem<DirectoryEntry>) {
+    if (entry.item.folder) {
+      this.DirectoryFolderEntry(UIUtils.makeBinding<FileFolder>(() => entry.item.folder!))
+    } else if (entry.item.video) {
+      if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
+        VideoListItem({
+          item: entry.item.video,
+          delMultipleList: this.delMultipleList
+        })
+      } else {
+        VideoCardItem({
+          item: entry.item.video,
+          delMultipleList: this.delMultipleList
+        }).width('100%')
+      }
+    }
+  }
+
+  @Builder
+  private DirectoryEntryMenu(entry: DirectoryEntry) {
+    if (entry.folder) {
+      this.FolderMenuBuilder(entry.folder)
+    } else {
+      this.MenuBuilder(entry.video)
+    }
+  }
+
+  @Builder
+  private VideoPreviewBuilder(video: VideoMetadata) {
+    VideoItemPreviewBuilder(video)
+  }
+
+  private directoryMenuOptions(entry: DirectoryEntry): ContextMenuOptions {
+    const video = entry.video
+    return {
+      preview: video ? () => this.VideoPreviewBuilder(video) : undefined,
+      previewAnimationOptions: video ? { scale: [1.0, 0.95], hoverScale: [1.0, 1.2] } : undefined,
+      layoutRegionMargin: {
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: 4
+      },
+      hapticFeedbackMode: HapticFeedbackMode.ENABLED,
+      mask: video !== undefined,
+      systemMaterial: MaterialCapability.hdsSupported ? new uiMaterial.ImmersiveMaterial({
+        style: uiMaterial.ImmersiveStyle.ULTRA_THICK
+      }) : undefined
+    }
+  }
+
+  @Builder
+  private DirectoryListItem(entry: RepeatItem<DirectoryEntry>) {
+    ListItem() {
+      this.DirectoryEntryContent(entry)
+    }
+    .width('100%')
+    .height('auto')
+    .borderRadius(LIBRARY_CARD_RADIUS)
+    .backgroundColor(this.directoryItemBackground())
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
+    .onClick(() => this.activateDirectoryEntry(entry.item))
+    .bindContextMenu(this.DirectoryEntryMenu(entry.item), ResponseType.LongPress, this.directoryMenuOptions(entry.item))
+    .bindContextMenu(this.DirectoryEntryMenu(entry.item), ResponseType.RightClick,
+      this.directoryMenuOptions(entry.item))
+  }
+
+  @Builder
+  private DirectoryFlowItem(entry: RepeatItem<DirectoryEntry>) {
+    FlowItem() {
+      this.DirectoryEntryContent(entry)
+    }
+    .width('100%')
+    .borderRadius(LIBRARY_CARD_RADIUS)
+    .backgroundColor(this.directoryItemBackground())
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
+    .onClick(() => this.activateDirectoryEntry(entry.item))
+    .bindContextMenu(this.DirectoryEntryMenu(entry.item), ResponseType.LongPress, this.directoryMenuOptions(entry.item))
+    .bindContextMenu(this.DirectoryEntryMenu(entry.item), ResponseType.RightClick,
+      this.directoryMenuOptions(entry.item))
+  }
+
+  private directoryItemBackground(): ResourceColor | undefined {
+    return Setting.listItemBackgroundBlur ? undefined :
+      (Setting.backgroundImageSrc.length > 0 ? $r('app.color.start_window_background_blur') :
+        $r('app.color.start_window_background'))
+  }
+
+  private async activateDirectoryEntry(entry: DirectoryEntry): Promise<void> {
+    if (this.batchWorking || this.loading || this.folderWorking) {
+      return
+    }
+    if (entry.folder) {
+      this.openFolder(entry.folder.date)
+    } else if (entry.video) {
+      const video = entry.video
+      if (this.multipleChooseState !== Visibility.Visible) {
+        await this.clickItem(video)
+      } else if (this.delMultipleList.some(item => item.date === video.date)) {
+        this.delMultipleList = this.delMultipleList.filter(item => item.date !== video.date)
+      } else {
+        this.delMultipleList = [...this.delMultipleList, video]
+      }
+    }
+  }
+
+  @Builder
+  private FolderNavigationBuilder() {
+    Row({ space: 8 }) {
+      DirectoryViewSwitch({
+        directoryMode: this.directoryMode,
+        enabled: !this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady &&
+          this.multipleChooseState !== Visibility.Visible,
+        onToggle: () => this.homeVideoListController.setDirectoryView(!this.directoryMode)
+      })
+
+      Row() {
+        if (this.directoryMode) {
+          DirectoryBreadcrumb({
+            scroller: this.directoryScroller,
+            items: this.directoryBreadcrumbItems,
+            currentId: this.currentFolderDate,
+            enabled: true,
+            onSelect: (id: string) => this.openFolder(id)
+          })
+        } else {
+          DirectoryFolderTab({
+            item: {
+              id: PrivacyFolderUtil.ALL,
+              title: $r('app.string.privacy_all_videos'),
+              count: this.allVideos.length
+            },
+            current: true,
+            enabled: true,
+            applyShadow: false,
+            onSelect: () => this.scrollToDirectoryStart()
+          })
+        }
+      }
+      .layoutWeight(1)
+    }
+    .height(DIRECTORY_BAR_HEIGHT)
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .enabled(!this.batchWorking && !this.loading && !this.folderWorking && this.folderDataReady)
+    .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
+  }
+
+  private openPrivacySettings(): void {
+    const options: PrivacyAuthOption[] = []
+    if (canIUse('SystemCapability.UserIAM.UserAuth.Core')) {
+      if (BiometricAccessUtil.checkAuthTypeSupported(userAuth.UserAuthType.FACE)) {
+        options.push({ mode: PrivacyAuthMode.FACE, label: $r('app.string.privacy_auth_mode_face') })
+      }
+      if (BiometricAccessUtil.checkAuthTypeSupported(userAuth.UserAuthType.FINGERPRINT)) {
+        options.push({ mode: PrivacyAuthMode.FINGERPRINT, label: $r('app.string.privacy_auth_mode_fingerprint') })
+      }
+    }
+    options.push({ mode: PrivacyAuthMode.PASSWORD, label: $r('app.string.privacy_auth_mode_password') })
+    const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
+    const selected = options.findIndex(option => option.mode === authMode)
+    this.privacyAuthOptions = options
+    this.privacyAuthSelected = selected >= 0 ? selected : options.length - 1
+    this.isPresent = true
+  }
+
+  private changePrivacyAuthMode(index: number): void {
+    const option = this.privacyAuthOptions[index]
+    if (option) {
+      try {
+        Preferences.savePrivacyAuthMode(PathUtils.appContext!, option.mode)
+        this.privacyAuthSelected = index
+      } catch (error) {
+        salmonLogger.addLog(TAG, `保存隐私空间进入方式失败: ${error}`, true)
+        ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.privacy_auth_mode_save_failed').id))
+      }
+    }
+  }
+
+  @Builder
+  private DirectoryToolbar() {
+    Column({ space: DIRECTORY_TOOLBAR_GAP }) {
+      this.SearchBuilder()
+      this.FolderNavigationBuilder()
+    }.width('100%')
   }
 
   private refreshLibrary(): void {
@@ -1077,7 +1171,7 @@ export struct PrivacySpace { // 隐私空间页
       } catch (_) {
         // 文件夹数据读取失败时仍能访问全部视频，但禁止用空索引覆盖原有归属。
         this.folderDataReady = false
-        this.currentFolderDate = PrivacyFolderUtil.ALL
+        this.currentFolderDate = ''
         ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.privacy_folder_load_failed').id))
       }
       this.applySearch()
@@ -1137,23 +1231,32 @@ export struct PrivacySpace { // 隐私空间页
   }
 
   private openFolder(date: string): void {
-    if (this.batchWorking || this.loading || this.folderWorking || !this.folderDataReady) {
+    if (!this.directoryMode || this.batchWorking || this.loading || this.folderWorking) {
       return
     }
     this.closeMultipleChoose()
     this.currentFolderDate = date
     this.searchValue = ''
     this.applySearch()
+    this.scrollToDirectoryStart()
+  }
+
+  private scrollToDirectoryStart(): void {
     try {
-      if (Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY) {
-        this.listScroller.scrollEdge(
-          Edge.Top)
-      } else {
-        this.waterFlowScroller.scrollTo({ xOffset: 0, yOffset: 0, animation: false })
-      }
+      this.activeDirectoryScroller().scrollTo({ xOffset: 0, yOffset: 0, animation: false })
     } catch (_) {
       // 从空目录切回时滚动容器尚未挂载，新容器默认从顶部开始。
     }
+  }
+
+  private openParentFolder(): void {
+    if (this.directoryMode && this.currentFolderDate !== '') {
+      this.openFolder(this.currentFolder?.parent_date ?? '')
+    }
+  }
+
+  private activeDirectoryScroller(): ListScroller {
+    return this.useWaterFlow ? this.waterFlowScroller : this.listScroller
   }
 
   private createFolder(): void {
@@ -1163,7 +1266,7 @@ export struct PrivacySpace { // 隐私空间页
     this.folderDialog = new CustomDialogController({
       builder: AddFileFolderNameDialog({
         foldersOverride: this.privateFolders,
-        initialParentDate: this.currentFolderDate === PrivacyFolderUtil.ALL ? null : this.currentFolderDate || null,
+        initialParentDate: this.currentFolder?.date ?? null,
         onCreateFolder: (name: string, parentDate: string | null): void => {
           void this.updateFolders((state: PrivacyFolderState): PrivacyFolderState =>
           PrivacyFolderUtil.create(state, name, parentDate))
@@ -1231,7 +1334,7 @@ export struct PrivacySpace { // 隐私空间页
     this.folderDialog = new CustomDialogController({
       builder: FolderPickerDialog({
         folders: this.privateFolders,
-        initialDate: this.currentFolderDate === PrivacyFolderUtil.ALL ? '' : this.currentFolderDate,
+        initialDate: this.currentFolder?.date ?? '',
         onConfirm: async (date: string): Promise<void> => {
           const saved =
             await this.updateFolders((state: PrivacyFolderState, videos: VideoMetadata[]): PrivacyFolderState =>
@@ -1396,36 +1499,36 @@ export struct PrivacySpace { // 隐私空间页
   }
 
   private updateActiveAlphabet(): void {
-    const list = this.videoDataSource.getAllData()
+    const list = this.directoryEntries
     const letterSet = new Set<string>()
     for (const item of list) {
-      letterSet.add(MediaSortUtil.getFirstLetter(item.title || ''))
+      letterSet.add(this.directoryEntryLetter(item))
     }
     let alphabet = FULL_ALPHABET.filter(letter => letterSet.has(letter))
     if (!this.currentSortAsc) {
       alphabet = alphabet.reverse()
     }
     this.activeAlphabet = alphabet
+    this.indexerSelected = 0
+  }
+
+  private directoryEntryLetter(entry: DirectoryEntry): string {
+    return MediaSortUtil.getFirstLetter(entry.folder?.name ?? entry.video?.title ?? '')
   }
 
   private scrollToLetter(letter: string): void {
-    const list = this.videoDataSource.getAllData()
-    for (let i = 0; i < list.length; i++) {
-      if (MediaSortUtil.getFirstLetter(list[i].title || '') === letter) {
-        const activeScroller = Setting.listDisplayMode === ListDisplayMode.LIST_DISPLAY
-          ? this.listScroller : this.waterFlowScroller
-        activeScroller.scrollToIndex(i)
-        return
-      }
+    const index = this.directoryEntries.findIndex(entry => this.directoryEntryLetter(entry) === letter)
+    if (index >= 0) {
+      this.activeDirectoryScroller().scrollToIndex(index)
     }
   }
 
   private updateIndexerOnScroll(index: number): void {
-    const list = this.videoDataSource.getAllData()
-    if (index < 0 || index >= list.length) {
+    const entry = this.directoryEntries[index]
+    if (!this.showAlphabetIndexer || !entry) {
       return
     }
-    const letter = MediaSortUtil.getFirstLetter(list[index].title || '')
+    const letter = this.directoryEntryLetter(entry)
     const targetIndex = this.activeAlphabet.indexOf(letter)
     if (targetIndex !== -1 && targetIndex !== this.indexerSelected) {
       this.indexerSelected = targetIndex
@@ -1459,45 +1562,47 @@ export struct PrivacySpace { // 隐私空间页
   }
 
   private async applySearch(): Promise<void> {
-    const version = ++this.searchSortVersion
-    this.privateFolders = PrivacyFolderUtil.project(this.folderState, this.allVideos)
-    const validDates = new Set(this.privateFolders.map(folder => folder.date))
-    if (this.currentFolderDate !== PrivacyFolderUtil.ALL && this.currentFolderDate !== '' &&
-      !validDates.has(this.currentFolderDate)) {
-      this.currentFolderDate = this.folderPath.slice().reverse().find(folder => validDates.has(folder.date))?.date ?? ''
-    }
-    const directory = FolderDirectory.forLibrary(this.privateFolders)
-    this.folderPath = directory.path(this.currentFolderDate)
-    const parent = this.currentFolderDate === PrivacyFolderUtil.ALL ? null : this.currentFolderDate || null
-    const query = this.searchValue.trim().toLocaleLowerCase()
-    const childFolders = await MediaSortUtil.sortFolderByNameProcess(directory.childFolders(parent)
-      .filter(folder => !query || folder.name.toLocaleLowerCase().includes(query)), true, this.pinyinSort)
-    if (!this.pageActive || version !== this.searchSortVersion) {
+    if (!this.pageActive) {
       return
     }
-    this.childFolders = childFolders
-    const scoped = PrivacyFolderUtil.videosIn(this.folderState, this.allVideos, this.currentFolderDate)
-    this.currentFolderVideoCount = scoped.length
-    this.video_meta_data_encryption = this.searchValue.trim()
-      ? MediaLibraryService.getItemFromSearch(scoped, this.searchValue) : scoped
-    if (this.currentSortField === SortField.NAME) {
-      const source = this.video_meta_data_encryption
-      const sorted = await MediaSortUtil.sortByNameProcess(source, this.currentSortAsc, this.pinyinSort)
-      if (!this.pageActive || version !== this.searchSortVersion) {
+    const version = ++this.searchSortVersion
+    const directoryMode = this.directoryMode
+    this.privateFolders = PrivacyFolderUtil.project(this.folderState, this.allVideos)
+    const validDates = new Set(this.privateFolders.map(folder => folder.date))
+    if (this.currentFolderDate !== '' && !validDates.has(this.currentFolderDate)) {
+      this.currentFolderDate = this.folderPath.slice().reverse().find(folder => validDates.has(folder.date))?.date ?? ''
+    }
+    const query = this.searchValue.trim().toLocaleLowerCase()
+    this.folderPath = this.directoryIndex.path(this.currentFolderDate)
+    let childFolders: FileFolder[] = []
+    if (directoryMode) {
+      childFolders = await MediaSortUtil.sortFolderByNameProcess(
+        this.directoryIndex.childFolders(this.currentFolderDate || null)
+          .filter(folder => !query || folder.name.toLocaleLowerCase().includes(query)), true, this.pinyinSort)
+      if (!this.pageActive || version !== this.searchSortVersion || directoryMode !== this.directoryMode) {
         return
       }
-      this.video_meta_data_encryption = sorted
-    } else if (this.currentSortField === SortField.DATETIME) {
-      this.video_meta_data_encryption =
-        MediaSortUtil.sortByDatetimeProcess(this.video_meta_data_encryption, this.currentSortAsc)
-    } else if (this.currentSortField === SortField.TIME) {
-      this.video_meta_data_encryption =
-        MediaSortUtil.sortByTimeProcess(this.video_meta_data_encryption, this.currentSortAsc)
-    } else if (this.currentSortField === SortField.RECENT_PLAY) {
-      this.video_meta_data_encryption =
-        MediaSortUtil.sortByRecentPlayProcess(this.video_meta_data_encryption, this.currentSortAsc)
     }
-    this.videoDataSource.updateData(this.video_meta_data_encryption)
+    const scoped = PrivacyFolderUtil.videosIn(this.folderState, this.allVideos,
+      directoryMode ? this.currentFolderDate : PrivacyFolderUtil.ALL)
+    this.currentFolderVideoCount = scoped.length
+    let visibleVideos = query
+      ? MediaLibraryService.getItemFromSearch(scoped, this.searchValue) : scoped
+    if (this.currentSortField === SortField.NAME) {
+      visibleVideos = await MediaSortUtil.sortByNameProcess(visibleVideos, this.currentSortAsc, this.pinyinSort)
+      if (!this.pageActive || version !== this.searchSortVersion || directoryMode !== this.directoryMode) {
+        return
+      }
+    } else if (this.currentSortField === SortField.DATETIME) {
+      visibleVideos = MediaSortUtil.sortByDatetimeProcess(visibleVideos, this.currentSortAsc)
+    } else if (this.currentSortField === SortField.TIME) {
+      visibleVideos = MediaSortUtil.sortByTimeProcess(visibleVideos, this.currentSortAsc)
+    } else if (this.currentSortField === SortField.RECENT_PLAY) {
+      visibleVideos = MediaSortUtil.sortByRecentPlayProcess(visibleVideos, this.currentSortAsc)
+    }
+    this.childFolders = childFolders
+    this.video_meta_data_encryption = visibleVideos
+    this.videoDataSource.updateData(visibleVideos)
     this.syncSelectedItems()
   }
 }

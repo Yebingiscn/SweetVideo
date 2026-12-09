@@ -24,9 +24,7 @@ import StartupPageUtil from '../utils/StartupPageUtil'
 import { FolderOperator, VideoMetaDataOperator } from '../database/VideoMetaData'
 import { VideoMetadata } from '../interfaces/VideoMetadataInterface'
 import AccountUtil from '../utils/AccountUtil'
-import BiometricAccessUtil from '../utils/BiometricAccessUtil'
-import { PrivacyAuthMode } from '../common/enum/PrivacyAuthMode'
-import { userAuth } from '@kit.UserAuthenticationKit'
+import { openPrivacySpaceWithBiometrics } from '../utils/PrivacySpaceEntry'
 import DataSyncUtil from '../utils/DataSyncUtil'
 import HomeSidebarLayout from '../utils/HomeSidebarLayout'
 import { HiCar, HiCarState } from '../utils/HiCarUtil'
@@ -159,16 +157,12 @@ struct Index {
   private waitingForPlayerExit: boolean = false
   private keyboardImporting: boolean = false
   private keyboardFocusTimer: number = 0
-  private passwd: string = 'passwd'
   private videoValidityCheckRunning: boolean = false
   private pendingVideoCheck: (() => boolean) | undefined = undefined
   private homeReady: boolean = false
   private homeLifecycleVersion: number = 0
   private homeInitialization: Promise<boolean> | undefined = undefined
   private cancelHomeCheck: (() => void) | undefined = undefined
-  private holdingHandCallback: Callback<motion.HoldingHandStatus> = (status: motion.HoldingHandStatus): void => {
-    this.holdingHand = status
-  }
 
   async onPageShow(): Promise<void> {
     this.cancelHomeCheck?.()
@@ -278,87 +272,15 @@ struct Index {
   @Builder
   SweetContent() {
     HdsNavigation(this.pathStack) {
-      SideBarContainer(this.sideBarController.mode) {
-        this.HomeSources()
-
-        Stack() {
-          VideoView({
-            loading: this.loading,
-            searchValue: this.searchValue,
-            holdingHand: this.holdingHand,
-            onSearchValueChange: (v: string) => {
-              this.searchValue = v
-            },
-            videoListController: this.videoListController,
-            scrollToFolderDate: this.scrollToFolderDate,
-            onScrollToFolderDateChange: (v: string) => {
-              this.scrollToFolderDate = v
-            }
-          }).scale({
-            x: this.sideBarController.isShow ? HomeSidebarLayout.contentScaleWhenOpen : 1,
-            y: this.sideBarController.isShow ? HomeSidebarLayout.contentScaleWhenOpen : 1
-          }).animation({ duration: 300, curve: Curve.Ease })
-          if (this.loading) {
-            ImportProgressBuilder({
-              processedItems: this.processedItems,
-              totalItems: this.totalItems,
-              currentFileName: this.currentFileName,
-              currentStage: this.currentStage,
-              failedCount: this.failedCount
-            })
-          }
+      Column() {
+        Stack({ alignContent: Alignment.TopStart }) {
+          this.HomeLibrary()
+          this.HomeSources()
         }
-        .backgroundColor(Setting.backgroundImageSrc.length > 0 ? '' : $r('app.color.start_window_background'))
-        .onAreaChange((_oldValue: Area, newValue: Area) => {
-          const width = Math.floor(Number(newValue.width))
-          if (!Number.isFinite(width) || width <= 0 || width === this.contentWidth) {
-            return
-          }
-          this.contentWidth = width
-          this.scheduleHomeResume()
-        })
-        .priorityGesture(SwipeGesture({ direction: SwipeDirection.Horizontal }).onAction((event: GestureEvent) => {
-          this.handleFolderSwipe(event)
-        }))
-        .gesture(
-          // 绑定二指触发的捏合手势
-          PinchGesture({ fingers: 2 })
-            .onActionEnd((event: PinchGestureEvent) => {
-              const scaleValue = event.scale
-              if (!Setting.allowGestureEntry) {
-                return
-              }
-              this.passwd = Preferences.getPassword(PathUtils.appContext!)
-              if (!this.passwd || this.passwd.length === 0) {
-                return
-              }
-              if (scaleValue > 1.5) {
-                const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
-                if (authMode === PrivacyAuthMode.PASSWORD) {
-                  ToolsUtil.showToast(
-                    ToolsUtil.getStringResource($r('app.string.privacy_enter_via_password').id))
-                  return
-                }
-                const preferredAuthType = authMode === PrivacyAuthMode.FACE ?
-                  userAuth.UserAuthType.FACE : userAuth.UserAuthType.FINGERPRINT
-                BiometricAccessUtil.startUserAuthWithFallback(preferredAuthType).then(isSuccess => {
-                  if (isSuccess) {
-                    this.pathStack.replacePathByName(NavigationAddress.PRIVACY_SPACE, null)
-                  } else {
-                    ToolsUtil.showToast(
-                      ToolsUtil.getStringResource($r('app.string.privacy_enter_via_password').id))
-                  }
-                })
-              }
-            })
-        )
+        .width('100%')
+        .height('100%')
+        .clip(true)
       }
-      .sideBarWidth(this.homeSidebarWidth)
-      .minSideBarWidth(Math.min(HomeSidebarLayout.minWidth, this.homeSidebarWidth))
-      .maxSideBarWidth(HomeSidebarLayout.maxWidth)
-      // 480 vp 只用于嵌入布局；覆盖模式不能把窄窗口的内容撑宽。
-      .minContentWidth(this.isSizeInitialized && this.sideBarController.mode === SideBarContainerType.Embed ?
-        HomeSidebarLayout.minContentWidth : 0)
       .padding(HiCar.enabled ? {
         left: HiCar.leftInset,
         right: HiCar.rightInset,
@@ -366,6 +288,7 @@ struct Index {
         bottom: HiCar.bottomInset
       } : 0)
       .width('100%')
+      .height('100%')
       .allowDrop(MediaDropUtil.allowedTypes)
       .onSizeChange((_oldValue: SizeResult, newValue: SizeResult) => {
         const windowWidth = Math.floor(Number(newValue.width))
@@ -375,20 +298,6 @@ struct Index {
         this.homeWindowWidth = windowWidth
         this.scheduleHomeResume()
       })
-      .onChange((value: boolean) => {
-        this.sideBarController.isShow = value
-      })
-      .showSideBar(this.sideBarController.isShow)
-      .showControlButton(false)
-      .divider({ strokeWidth: 0 })
-      .gesture(SwipeGesture({ direction: SwipeDirection.Horizontal }).onAction((event: GestureEvent) => {
-        if (event) {
-          const rotateAngle = event.angle
-          if (rotateAngle < -135 || rotateAngle > 135) {
-            this.sideBarController.close(true)
-          }
-        }
-      }))
     }
     // 导航背景铺满窗口，旋转重排时不会透出系统默认底色。
     .backgroundColor($r('app.color.start_window_background'))
@@ -551,15 +460,61 @@ struct Index {
   }
 
   @Builder
-  private WindowContent() {
-    Column() {
-      this.SweetContent()
+  HomeLibrary() {
+    Stack() {
+      VideoView({
+        loading: this.loading,
+        searchValue: this.searchValue,
+        holdingHand: this.holdingHand,
+        onSearchValueChange: (v: string) => {
+          this.searchValue = v
+        },
+        videoListController: this.videoListController,
+        scrollToFolderDate: this.scrollToFolderDate,
+        onScrollToFolderDateChange: (v: string) => {
+          this.scrollToFolderDate = v
+        }
+      }).scale({
+        x: this.sideBarController.contentScale,
+        y: this.sideBarController.contentScale
+      }).animation({ duration: 300, curve: Curve.Ease })
+      if (this.loading) {
+        ImportProgressBuilder({
+          processedItems: this.processedItems,
+          totalItems: this.totalItems,
+          currentFileName: this.currentFileName,
+          currentStage: this.currentStage,
+          failedCount: this.failedCount
+        })
+      }
     }
-    .width('100%')
+    .layoutGravity(LocalizedAlignment.TOP_END)
+    .width(this.sideBarController.mode === SideBarContainerType.Embed && this.sideBarController.isShow ?
+      `calc(100% - ${this.homeSidebarWidth}vp)` : '100%')
     .height('100%')
-    .padding({ top: SafeHeight.titleButtonInset })
-    .backgroundColor(SafeHeight.titleButtonInset > 0 ?
-      (SafeHeight.lightTitleButtons ? Color.Black : $r('app.color.start_window_background')) : Color.Transparent)
+    .animation({ duration: HomeSidebarLayout.embedAnimationDuration, curve: Curve.Ease })
+    .clip(true)
+    .backgroundColor(Setting.backgroundImageSrc.length > 0 ? '' : $r('app.color.start_window_background'))
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      const width = Math.floor(Number(newValue.width))
+      if (!Number.isFinite(width) || width <= 0 || width === this.contentWidth) {
+        return
+      }
+      this.contentWidth = width
+      this.scheduleHomeResume()
+    })
+    .priorityGesture(SwipeGesture({ direction: SwipeDirection.Horizontal }).onAction((event: GestureEvent) => {
+      this.handleFolderSwipe(event)
+    }))
+    .gesture(
+      // 绑定二指触发的捏合手势
+      PinchGesture({ fingers: 2 })
+        .onActionEnd((event: PinchGestureEvent) => {
+          if (Setting.allowGestureEntry && event.scale > 1.5) {
+            void openPrivacySpaceWithBiometrics(this.pathStack)
+          }
+        })
+    )
   }
 
   build() {
@@ -587,7 +542,7 @@ struct Index {
     } else if (name == NavigationAddress.GLOBAL_SEARCH) {
       GlobalSearch()
     } else if (name == NavigationAddress.PRIVACY_SPACE) {
-      PrivacySpace()
+      PrivacySpace({ homeVideoListController: this.videoListController })
     } else if (name == NavigationAddress.CRASH_PAGE) {
       CrashPage()
     } else if (name == NavigationAddress.PLAYER_SETTING_PAGE) {
@@ -684,6 +639,7 @@ struct Index {
   @Builder
   HomeSources() {
     SideBarContentComponent({
+      sidebarWidth: this.homeSidebarWidth,
       sideBarController: this.sideBarController,
       pathStack: this.pathStack,
       videoListController: this.videoListController,
@@ -715,6 +671,22 @@ struct Index {
         this.totalItems = totalItems
       }
     })
+  }
+
+  private holdingHandCallback: Callback<motion.HoldingHandStatus> = (status: motion.HoldingHandStatus): void => {
+    this.holdingHand = status
+  }
+
+  @Builder
+  private WindowContent() {
+    Column() {
+      this.SweetContent()
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ top: SafeHeight.titleButtonInset })
+    .backgroundColor(SafeHeight.titleButtonInset > 0 ?
+      (SafeHeight.lightTitleButtons ? Color.Black : $r('app.color.start_window_background')) : Color.Transparent)
   }
 
   private runFolderAction(action: FolderMenuAction, folder: FileFolder): void {
@@ -1272,9 +1244,11 @@ struct Index {
       const visible =
         HiCar.enabled ? this.isSizeInitialized && this.sideBarController.visibility === Visibility.Visible :
           embedded && Preferences.getEmbedSidebarVisible(PathUtils.appContext!)
-      this.sideBarController.visibility = visible ? Visibility.Visible : Visibility.Hidden
-      this.sideBarController.isShow = visible
-      this.sideBarController.overlay = visible && !embedded
+      if (visible) {
+        this.sideBarController.open()
+      } else {
+        this.sideBarController.close(false)
+      }
     }
     this.isSizeInitialized = true
   }
@@ -1372,15 +1346,9 @@ struct Index {
     if (this.videoListController.multipleChooseState === Visibility.Visible) {
       return
     }
-    // 侧边栏展开时（Overlay 模式）：左滑关闭侧边栏
-    // Embed 模式下侧边栏始终展开，但仍允许文件夹切换
+    // 覆盖式侧栏展开时，遮罩下的列表暂停响应横滑。
     if (this.sideBarController.visibility === Visibility.Visible &&
       this.sideBarController.mode === SideBarContainerType.Overlay) {
-      const rotateAngle = event.angle ?? 0
-      // 从右向左滑（手指从右往左移动，角度接近180/-180）-> 关闭侧边栏
-      if (rotateAngle < -135 || rotateAngle > 135) {
-        this.sideBarController.close(true)
-      }
       return
     }
     const rotateAngle = event.angle ?? 0

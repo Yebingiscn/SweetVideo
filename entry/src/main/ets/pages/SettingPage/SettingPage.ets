@@ -4,11 +4,8 @@ import { PathUtils } from '../../utils/PathUtils'
 import ToolsUtil from '../../utils/ToolsUtil'
 import { ImageFancyModifier } from '../../common/AttributeModifierConfig'
 import { SettingsClickItem } from '../../component/SettingComponent/SettingsClickItem'
-import Preferences from '../../database/Preferences'
-import BiometricAccessUtil from '../../utils/BiometricAccessUtil'
+import { openPrivacySpaceWithBiometrics } from '../../utils/PrivacySpaceEntry'
 import { SafeHeight, Setting } from '../../utils/ObservedUtil'
-import { PrivacyAuthMode } from '../../common/enum/PrivacyAuthMode'
-import { userAuth } from '@kit.UserAuthenticationKit'
 import { LengthMetrics, uiMaterial } from '@kit.ArkUI'
 import { hdsMaterial, HdsNavDestination, ScrollEffectType } from '@kit.UIDesignKit'
 import { IapVerifyUtil } from '../../utils/IapVerifyUtil'
@@ -18,7 +15,6 @@ import { MaterialCapability } from '../../common/MaterialCapability'
 
 @ComponentV2
 export struct SettingsPage { //设置页
-  @Local passwd: string = 'passwd'
   @Local showVipPage: boolean = true
   @Consumer('pathStack') pathStack: NavPathStack = new NavPathStack()
   editPasswdDialogController: CustomDialogController = new CustomDialogController({
@@ -27,7 +23,6 @@ export struct SettingsPage { //设置页
         if (!passwd || passwd.trim() == '') {
           return
         }
-        this.passwd = passwd
         ToolsUtil.savePwd(PathUtils.appContext!, passwd)
         ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.set_passwd_tip').id),
           ToolsUtil.TOAST_LONG_MS)
@@ -115,27 +110,10 @@ export struct SettingsPage { //设置页
             SettingsClickItem({
               symbol: $r('sys.symbol.lock'),
               message: $r('app.string.privacy_space'),
-              onPress: async () => {
-                this.passwd = Preferences.getPassword(PathUtils.appContext!)
-                if (this.passwd.length === 0) {
+              onPress: () => {
+                void openPrivacySpaceWithBiometrics(this.pathStack, () => {
                   this.editPasswdDialogController.open()
-                  return
-                }
-                const authMode = Preferences.getPrivacyAuthMode(PathUtils.appContext!)
-                if (authMode === PrivacyAuthMode.PASSWORD) {
-                  ToolsUtil.showToast(
-                    ToolsUtil.getStringResource($r('app.string.privacy_enter_via_password').id))
-                  return
-                }
-                const preferredAuthType = authMode === PrivacyAuthMode.FACE ?
-                  userAuth.UserAuthType.FACE : userAuth.UserAuthType.FINGERPRINT
-                const isSuccess = await BiometricAccessUtil.startUserAuthWithFallback(preferredAuthType)
-                if (isSuccess) {
-                  this.pathStack.replacePathByName(NavigationAddress.PRIVACY_SPACE, null)
-                  return
-                }
-                ToolsUtil.showToast(
-                  ToolsUtil.getStringResource($r('app.string.privacy_enter_via_password').id))
+                })
               }
             })
           }

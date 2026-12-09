@@ -1025,7 +1025,8 @@ export struct VideoPlayer {
       }
       .width('100%')
       .height(HiCar.enabled ? 'auto' :
-        (this.foldHoverPlayback ? 64 : (WindowUtil.isPortrait(this.player.screenWidth, this.player.screenHeight) ? 90 : 80)))
+        (this.foldHoverPlayback ? 64 :
+          (WindowUtil.isPortrait(this.player.screenWidth, this.player.screenHeight) ? 90 : 80)))
       .linearGradient({
         angle: 0,
         colors: [[Color.Transparent, 0], ['#90000000', 0.75]]
@@ -1060,7 +1061,8 @@ export struct VideoPlayer {
   VideoControlsBottomBar() {
     Column() {
       Column({
-        space: HiCar.enabled ? 4 : (WindowUtil.isLongPortrait(this.player.screenWidth, this.player.screenHeight) ? 15 : 0)
+        space: HiCar.enabled ? 4 :
+          (WindowUtil.isLongPortrait(this.player.screenWidth, this.player.screenHeight) ? 15 : 0)
       }) {
         if (!HiCar.enabled && WindowUtil.isLongPortrait(this.player.screenWidth, this.player.screenHeight)) {
           this.VideoButtons()
@@ -2095,12 +2097,7 @@ export struct VideoPlayer {
     // 等窗口确认切换完成后再放行引擎的智能横屏。
     player.rotationLocked = true
     try {
-      let orientation: window.Orientation = window.Orientation.AUTO_ROTATION_RESTRICTED
-      if (!wasLocked) {
-        // LOCKED can inherit another app's orientation when switching tasks.
-        const rect = targetWindow.getWindowProperties().windowRect
-        orientation = WindowUtil.getFixedOrientation(rect.width, rect.height)
-      }
+      const orientation = WindowUtil.getCurrentOrientationPolicy(targetWindow, !wasLocked)
       await targetWindow.setPreferredOrientation(orientation)
       salmonLogger.addLog(TAG, `[Viewport] rotation lock=${!wasLocked}, orientation=${orientation}`, false)
     } catch (error) {

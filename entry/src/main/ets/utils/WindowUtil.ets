@@ -143,20 +143,28 @@ export class WindowUtil {
     return portrait ? window.Orientation.USER_ROTATION_LANDSCAPE : window.Orientation.USER_ROTATION_PORTRAIT
   }
 
-  public static getFixedOrientation(width: number, height: number): window.Orientation {
-    const portrait = WindowUtil.isPortrait(width, height)
+  @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })
+  public static getCurrentOrientationPolicy(targetWindow: window.Window, lock: boolean): window.Orientation {
     try {
-      const orientation = display.getDefaultDisplaySync().orientation
-      if (portrait && orientation === display.Orientation.PORTRAIT_INVERTED) {
-        return window.Orientation.PORTRAIT_INVERTED
+      const displayId = targetWindow.getWindowProperties().displayId
+      const screenOrientation = display.getDisplayByIdSync(displayId).orientation
+      const orientation = targetWindow.convertOrientationAndRotation(window.RotationInfoType.DISPLAY_ORIENTATION,
+        window.RotationInfoType.WINDOW_ORIENTATION, screenOrientation)
+      // 窗口转换结果 0–3 依次对应正竖、反横、反竖、正横。
+      switch (orientation) {
+        case 0:
+          return lock ? window.Orientation.PORTRAIT : window.Orientation.USER_ROTATION_PORTRAIT
+        case 1:
+          return lock ? window.Orientation.LANDSCAPE_INVERTED : window.Orientation.USER_ROTATION_LANDSCAPE_INVERTED
+        case 2:
+          return lock ? window.Orientation.PORTRAIT_INVERTED : window.Orientation.USER_ROTATION_PORTRAIT_INVERTED
+        case 3:
+          return lock ? window.Orientation.LANDSCAPE : window.Orientation.USER_ROTATION_LANDSCAPE
       }
-      if (!portrait && orientation === display.Orientation.LANDSCAPE_INVERTED) {
-        return window.Orientation.LANDSCAPE_INVERTED
-      }
-    } catch (_) {
-      // Window bounds can still distinguish portrait and landscape.
+    } catch (error) {
+      salmonLogger.addLog(TAG, `读取当前窗口方向失败：${error}`, true)
     }
-    return portrait ? window.Orientation.PORTRAIT : window.Orientation.LANDSCAPE
+    return lock ? window.Orientation.LOCKED : window.Orientation.AUTO_ROTATION_RESTRICTED
   }
 
   @SuppressWarnings({ rules: [SuppressWarningsType.SYSCAP] })

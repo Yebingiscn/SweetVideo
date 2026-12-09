@@ -13,7 +13,7 @@ import KnockShareUtil from '../../utils/KnockShareUtil'
 import FolderDirectory, { DirectoryEntry } from '../../utils/FolderDirectory'
 import DirectoryHero, { DirectoryRect } from '../../utils/DirectoryHero'
 import { VideoListController } from '../../controller/VideoListController'
-import { ImageFancyModifier } from '../../common/AttributeModifierConfig'
+import { DirectoryFolderBadge, DirectoryFolderCoverImages } from './DirectoryFolderCover'
 import { LibraryItemFocus, LibraryKeyboard } from '../../utils/KeyboardShortcuts'
 import { MaterialCapability } from '../../common/MaterialCapability'
 import MediaSortUtil from '../../utils/MediaSortUtil'
@@ -170,44 +170,12 @@ export struct DirectoryView {
   }
 
   @Builder
-  DirectoryCoverImagesBuilder(folder: Binding<FileFolder>) {
-    Image($r('app.media.sweet_video_alt'))
-      .attributeModifier(new ImageFancyModifier(12, '100%', '100%'))
-    if (this.directoryIndex.coverDates(folder.value.date).length === 1) {
-      Image(PathUtils.coverUri(this.directoryIndex.coverDates(folder.value.date)[0]))
-        .dynamicRangeMode(DynamicRangeMode.CONSTRAINT)
-        .attributeModifier(new ImageFancyModifier(12, '100%', '100%'))
-    } else if (this.directoryIndex.coverDates(folder.value.date).length > 1) {
-      // 按实际封面数量排布：两张左右分栏，三张左大右小，四张四格。
-      Repeat<string>(this.directoryIndex.coverDates(folder.value.date))
-        .each((cover: RepeatItem<string>) => {
-          Image(PathUtils.coverUri(cover.item))
-            .dynamicRangeMode(DynamicRangeMode.CONSTRAINT)
-            .draggable(false)
-            .autoResize(true)
-            .width('50%')
-            .height(this.directoryIndex.coverDates(folder.value.date).length === 2 ||
-              (this.directoryIndex.coverDates(folder.value.date).length === 3 && cover.index === 0) ? '100%' : '50%')
-            .objectFit(ImageFit.Cover)
-            .position({
-              x: `${this.directoryIndex.coverDates(folder.value.date).length === 3 ? (cover.index === 0 ? 0 : 50) :
-                (cover.index % 2) * 50}%`,
-              y: `${this.directoryIndex.coverDates(folder.value.date).length === 2 || cover.index === 0 ? 0 :
-                (this.directoryIndex.coverDates(folder.value.date).length === 3 ? cover.index - 1 :
-                  Math.floor(cover.index / 2)) * 50}%`
-            })
-        })
-        .key((date: string) => date)
-    }
-  }
-
-  @Builder
   DirectoryCoverBuilder(folder: Binding<FileFolder>, placement: DirectoryCoverPlacement) {
     Stack({ alignContent: Alignment.BottomEnd }) {
       if (placement === DirectoryCoverPlacement.HERO) {
         // 固定拼图画布，只变换绘制结果；外层维持裁剪和徽标尺寸，结束时不跳变。
         Stack({ alignContent: Alignment.BottomEnd }) {
-          this.DirectoryCoverImagesBuilder(folder)
+          DirectoryFolderCoverImages(UIUtils.makeBinding<string[]>(() => this.directoryIndex.coverDates(folder.value.date)))
         }
         .width(this.directoryHero?.transformCover ? this.directoryHero.coverBaseWidth : '100%')
         .height(this.directoryHero?.transformCover ? this.directoryHero.coverBaseHeight : '100%')
@@ -220,7 +188,7 @@ export struct DirectoryView {
         })
         .renderGroup(true)
       } else {
-        this.DirectoryCoverImagesBuilder(folder)
+        DirectoryFolderCoverImages(UIUtils.makeBinding<string[]>(() => this.directoryIndex.coverDates(folder.value.date)))
       }
       if (this.videoListController.directoryFolderSelection &&
         (placement === DirectoryCoverPlacement.LIST || placement === DirectoryCoverPlacement.CARD)) {
@@ -234,13 +202,7 @@ export struct DirectoryView {
           .hitTestBehavior(HitTestMode.None)
           .focusable(false)
       } else {
-        SymbolGlyph($r('sys.symbol.folder'))
-          .fontSize(14)
-          .fontColor([$r('app.color.main_color')])
-          .padding(5)
-          .backgroundColor($r('app.color.start_window_background'))
-          .borderRadius(10)
-          .margin(6)
+        DirectoryFolderBadge()
       }
     }
     .width(placement === DirectoryCoverPlacement.LIST ?
@@ -550,11 +512,6 @@ export struct DirectoryView {
   }
 
   @Builder
-  DirectoryBottomSpaceBuilder() {
-    Blank().height(SafeHeight.bottomSafeHeight + 80)
-  }
-
-  @Builder
   DirectoryContentBuilder() {
     Column() {
       this.DirectoryHeaderBuilder()
@@ -571,8 +528,7 @@ export struct DirectoryView {
               if (this.directoryLayout === ListDisplayMode.CARD_DISPLAY) {
                 WaterFlow({
                   scroller: this.videoListController.directoryWaterFlowScroller,
-                  layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW,
-                  footer: this.DirectoryBottomSpaceBuilder
+                  layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW
                 }) {
                   this.DirectoryEntriesBuilder()
                 }
@@ -580,6 +536,7 @@ export struct DirectoryView {
                 .columnsGap(16)
                 .rowsGap(16)
                 .padding(getVideoListPaddingForIndexer(this.directoryAlphabet.length > 0, this.indexerOnLeft))
+                .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .scrollBar(BarState.Off)
                 .edgeEffect(EdgeEffect.Spring)
                 .height('100%')
@@ -603,7 +560,7 @@ export struct DirectoryView {
                 }
                 .lanes(this.videoListController.listLine, 16)
                 .padding(getVideoListPaddingForIndexer(this.directoryAlphabet.length > 0, this.indexerOnLeft))
-                .contentEndOffset(SafeHeight.bottomSafeHeight + 80)
+                .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .scrollBar(BarState.Off)
                 .edgeEffect(EdgeEffect.Spring)
                 .height('100%')

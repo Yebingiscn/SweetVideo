@@ -364,8 +364,11 @@ export struct VideoTopComponent {
   @Builder
   RotationLockButton(inOverflow: boolean) {
     Button({ type: inOverflow ? ButtonType.Normal : ButtonType.Circle, stateEffect: false }) {
-      PlayerControlButtonIcon(this.lockRotation ? $r('sys.symbol.lock_fill') : $r('sys.symbol.rotate_left'),
-        PlayerControlId.ROTATION_LOCK, inOverflow)
+      if (this.lockRotation) {
+        PlayerControlButtonIcon($r('sys.symbol.lock_fill'), PlayerControlId.ROTATION_LOCK, inOverflow)
+      } else {
+        PlayerControlButtonIcon($r('sys.symbol.rotate_left'), PlayerControlId.ROTATION_LOCK, inOverflow)
+      }
     }
     .attributeModifier(new ButtonFancyModifier(inOverflow ? '100%' : 35, 40))
     .backgroundColor(Color.Transparent)

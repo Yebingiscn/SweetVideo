@@ -38,8 +38,9 @@ import MediaLibraryService from '../../utils/MediaLibraryService'
 import { HiCar } from '../../utils/HiCarUtil'
 import IntellectualGripPostureUtil from '../../utils/IntellectualGripPostureUtil'
 import { LibraryKeyboard } from '../../utils/KeyboardShortcuts'
-import { DIRECTORY_TAB_HEIGHT, DirectoryBarItem, DirectoryBreadcrumb, DirectoryFolderTab } from '../common/DirectoryBar'
-import HomeSidebarLayout from '../../utils/HomeSidebarLayout'
+import {
+  DIRECTORY_TAB_HEIGHT, DirectoryBarItem, DirectoryBreadcrumb, DirectoryFolderTab, DirectoryViewSwitch
+} from '../common/DirectoryBar'
 import { salmonLogger } from 'salmonlogger'
 import { MaterialCapability } from '../../common/MaterialCapability'
 
@@ -113,7 +114,7 @@ export struct VideoView {
   }
 
   private get toolbarHiddenTranslationY(): number {
-    const scale = !HiCar.enabled && this.sideBarController.isShow ? HomeSidebarLayout.contentScaleWhenOpen : 1
+    const scale = this.sideBarController.contentScale
     const scaleInset = this.availableHeight * (1 - scale) / 2
     // 抵消父级居中缩放带来的顶部位移，保留原有 20vp 的底部阴影避让。
     return -(SafeHeight.topSafeHeight + 100 + scaleInset / scale)
@@ -527,23 +528,12 @@ export struct VideoView {
   @Builder
   FolderNavigationBuilder() {
     Row({ space: 8 }) {
-      Button({ type: ButtonType.Circle }) {
-        SymbolGlyph(this.videoListController.directoryMode ? $r('sys.symbol.folder_badge_ellipsis') :
-          $r('sys.symbol.doc_plaintext_and_folder'))
-          .fontColor([$r('app.color.text_color')])
-          .fontSize(19)
-      }
-      .width(32)
-      .height(32)
-      .backgroundColor($r('app.color.search_component_blur'))
-      .accessibilityText(this.videoListController.directoryMode ? $r('app.string.directory_disable') :
-        $r('app.string.directory_enable'))
-      .enabled(!this.loading && !this.videoListController.directoryTransitioning &&
-        this.videoListController.multipleChooseState !== Visibility.Visible)
-      .onClick(() => {
-        this.toggleDirectoryView()
+      DirectoryViewSwitch({
+        directoryMode: this.videoListController.directoryMode,
+        enabled: !this.loading && !this.videoListController.directoryTransitioning &&
+          this.videoListController.multipleChooseState !== Visibility.Visible,
+        onToggle: () => this.toggleDirectoryView()
       })
-      .attributeModifier(new LightMaterialModifier())
 
       Row() {
         if (this.videoListController.directoryMode) {
