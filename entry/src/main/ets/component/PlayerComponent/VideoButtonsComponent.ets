@@ -183,7 +183,11 @@ export struct VideoButtonsComponent {
   @Builder
   PlayPauseButton() {
     Button({ type: ButtonType.Circle, stateEffect: false }) {
-      PlayerControlGlyph(this.player.playing ? $r('sys.symbol.pause_fill') : $r('sys.symbol.play_fill'), false)
+      if (this.player.playing) {
+        PlayerControlGlyph($r('sys.symbol.pause_fill'), false)
+      } else {
+        PlayerControlGlyph($r('sys.symbol.play_fill'), false)
+      }
     }
     .playbackControlButton(false)
     .accessibilityText(this.player.playing ? $r('app.string.hicar_pause') : $r('app.string.hicar_play'))

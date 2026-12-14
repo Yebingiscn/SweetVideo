@@ -6,11 +6,13 @@ import { hilog } from '@kit.PerformanceAnalysisKit'
 import { VideoMetadata } from '../interfaces/VideoMetadataInterface'
 import ToolsUtil from '../utils/ToolsUtil'
 import VideoInfoUtil from '../utils/VideoInfoUtil'
-import { VideoFormItem } from './VideoFormItem'
+import { VideoFormDimension, VideoFormItem } from './VideoFormItem'
 
 export const VIDEO_FORM_NAME = 'ContinueWatching'
 
 export const VIDEO_FORM_ABILITY = 'VideoFormAbility'
+
+const MAX_RECENT_ITEMS = 6
 
 export class VideoFormSnapshot {
   items: VideoFormItem[] = []
@@ -24,10 +26,16 @@ export class VideoFormBinding {
   private files: fileIo.File[] = []
 
   constructor(context: common.Context, dimension: number) {
-    const snapshot = VideoFormData.read(context)
+    let itemCount = 3
+    if (dimension === VideoFormDimension.Compact) {
+      itemCount = 1
+    } else if (dimension === VideoFormDimension.Large) {
+      itemCount = MAX_RECENT_ITEMS
+    }
+    const items = VideoFormData.read(context).items.slice(0, itemCount)
     const images: Record<string, number> = {}
     let imageBytes = 0
-    for (const item of snapshot.items) {
+    for (const item of items) {
       item.cover = ''
       try {
         if (!/^\d+$/.test(item.mediaId)) {
@@ -49,7 +57,7 @@ export class VideoFormBinding {
     }
     this.data = formBindingData.createFormBindingData({
       dimension: dimension,
-      items: snapshot.items,
+      items: items,
       formImages: images
     })
   }
@@ -79,7 +87,7 @@ export class VideoFormData {
       const stored = JSON.parse(fileIo.readTextSync(`${context.filesDir}/video_form.json`)) as VideoFormSnapshot
       const snapshot = new VideoFormSnapshot()
       if (Array.isArray(stored.items)) {
-        snapshot.items = stored.items.slice(0, 3)
+        snapshot.items = stored.items.slice(0, MAX_RECENT_ITEMS)
       } else if (stored.mediaId) {
         const item = new VideoFormItem()
         item.mediaId = stored.mediaId
@@ -107,7 +115,7 @@ export class VideoFormData {
       item.mediaId = video.date
       item.title = VideoInfoUtil.getVideoTitle(ToolsUtil.fileNameFromUri(video.title))
       snapshot.items.push(item)
-      if (snapshot.items.length === 3) {
+      if (snapshot.items.length === MAX_RECENT_ITEMS) {
         break
       }
     }

@@ -10,7 +10,7 @@
       "isDynamic": true,
       "updateEnabled": false,
       "defaultDimension": "2*2",
-      "supportDimensions": ["2*2", "2*4"],
+      "supportDimensions": ["1*2", "2*2", "2*4", "4*4"],
       "supportDeviceTypes": ["phone", "tablet", "2in1"],
       "resizable": true
     }

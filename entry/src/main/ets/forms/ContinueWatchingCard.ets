@@ -1,4 +1,4 @@
-import { VideoFormItem } from './VideoFormItem'
+import { VideoFormDimension, VideoFormItem } from './VideoFormItem'
 
 const cardStorage = new LocalStorage()
 
@@ -6,7 +6,7 @@ const cardStorage = new LocalStorage()
 @Component
 struct ContinueWatchingCard {
   @LocalStorageProp('items') items: VideoFormItem[] = []
-  @LocalStorageProp('dimension') dimension: number = 2
+  @LocalStorageProp('dimension') dimension: number = VideoFormDimension.Square
 
   private openApp(mediaId: string = ''): void {
     postCardAction(this, {
@@ -16,9 +16,59 @@ struct ContinueWatchingCard {
     })
   }
 
+  @Builder
+  private compactCard() {
+    Row({ space: 8 }) {
+      Image(this.items[0]?.cover ? `memory://${this.items[0].cover}` : $r('app.media.sweet_video_alt'))
+        .width('32%').height('100%')
+        .objectFit(this.items[0]?.cover ? ImageFit.Cover : ImageFit.Contain)
+        .backgroundColor($r('sys.color.comp_background_secondary'))
+        .borderRadius(8).clip(true)
+      Text(this.items[0]?.title ?? $r('app.string.video_form_empty'))
+        .layoutWeight(1)
+        .fontSize(13)
+        .fontColor($r('sys.color.font_primary'))
+        .maxLines(2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .width('100%').height('100%')
+    .padding(8)
+    .onClick(() => this.openApp(this.items[0]?.mediaId))
+  }
+
+  @Builder
+  private recentItems(large: boolean) {
+    Repeat(this.items)
+      .each((ri: RepeatItem<VideoFormItem>) => {
+        Column() {
+          Image(ri.item.cover ? `memory://${ri.item.cover}` : $r('app.media.sweet_video_alt'))
+            .width('100%')
+            .layoutWeight(1)
+            .objectFit(ri.item.cover ? ImageFit.Cover : ImageFit.Contain)
+            .backgroundColor($r('sys.color.comp_background_secondary'))
+            .borderRadius(8).clip(true)
+          Text(ri.item.title)
+            .fontSize(large ? 14 : 11)
+            .fontColor($r('sys.color.font_primary'))
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .textAlign(TextAlign.Center)
+            .width('100%')
+            .margin({ top: 4 })
+        }
+        .width(large ? '33.33%' : '32%')
+        .height(large ? '50%' : '100%')
+        .padding(large ? 4 : 0)
+        .onClick(() => this.openApp(ri.item.mediaId))
+      })
+      .key((item: VideoFormItem) => `${item.mediaId}:${item.cover}:${item.title}`)
+  }
+
   build() {
     Stack() {
-      if (this.items.length === 0) {
+      if (this.dimension === VideoFormDimension.Compact) {
+        this.compactCard()
+      } else if (this.items.length === 0) {
         Column({ space: 8 }) {
           Image($r('app.media.sweet_video'))
             .width(64)
@@ -31,30 +81,15 @@ struct ContinueWatchingCard {
             .textAlign(TextAlign.Center)
         }.width('100%').height('100%').justifyContent(FlexAlign.Center).padding(12)
           .onClick(() => this.openApp())
-      } else if (this.dimension === 3) {
+      } else if (this.dimension === VideoFormDimension.Large) {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          this.recentItems(true)
+        }
+        .width('100%').height('100%')
+        .padding(8)
+      } else if (this.dimension === VideoFormDimension.Wide) {
         Row({ space: 6 }) {
-          Repeat(this.items)
-            .each((ri: RepeatItem<VideoFormItem>) => {
-              Column() {
-                Image(ri.item.cover ? `memory://${ri.item.cover}` : $r('app.media.sweet_video_alt'))
-                  .width('100%')
-                  .layoutWeight(1)
-                  .objectFit(ri.item.cover ? ImageFit.Cover : ImageFit.Contain)
-                  .backgroundColor($r('sys.color.comp_background_secondary'))
-                  .borderRadius(8).clip(true)
-                Text(ri.item.title)
-                  .fontSize(11)
-                  .fontColor($r('sys.color.font_primary'))
-                  .maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  .textAlign(TextAlign.Center)
-                  .width('100%')
-                  .margin({ top: 4 })
-              }
-              .width('32%')
-              .onClick(() => this.openApp(ri.item.mediaId))
-            })
-            .key((item: VideoFormItem) => `${item.mediaId}:${item.cover}:${item.title}`)
+          this.recentItems(false)
         }
         .width('100%').height('100%')
         .padding(10)
