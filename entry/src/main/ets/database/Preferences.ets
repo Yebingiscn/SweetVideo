@@ -428,6 +428,14 @@ export default class Preferences {
     PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, "autoListenVideo", enabled)
   }
 
+  static saveEstimateLrcWords(context: Context, enabled: boolean) {
+    PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, "estimateLrcWords", enabled)
+  }
+
+  static saveLyricTheme(context: Context, theme: number) {
+    PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, "lyricTheme", theme)
+  }
+
   static saveAllowBackgroundPlayState(context: Context, isEnabled: boolean) {
     PreferencesUtil.putPreferencesValue(context, DATA_BASE_NAME, "allowBackgroundPlay", isEnabled)
   }

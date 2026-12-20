@@ -297,7 +297,7 @@ export struct StreamPage {
             .width('100%')
             .height('100%')
             .scrollBar(BarState.Off)
-            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+            .edgeEffect(EdgeEffect.Spring)
             .chainAnimation(true)
           } else {
             WaterFlow({ scroller: this.cardScroller, layoutMode: WaterFlowLayoutMode.SLIDING_WINDOW }) {
@@ -360,7 +360,7 @@ export struct StreamPage {
             .clip(false)
             .layoutWeight(1)
             .scrollBar(BarState.Off)
-            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+            .edgeEffect(EdgeEffect.Spring)
             .width('100%')
             .height('100%')
           }

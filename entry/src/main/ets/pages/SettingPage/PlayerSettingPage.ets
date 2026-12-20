@@ -52,6 +52,40 @@ export struct PlayerSettingPage {
         }
 
         ListItem() {
+          SettingsMenuItemBuilder({
+            symbol: $r('sys.symbol.headphones'),
+            message: ToolsUtil.getStringResource($r('app.string.lyric_theme').id),
+            list: [
+              ToolsUtil.getStringResource($r('app.string.off').id),
+              ToolsUtil.getStringResource($r('app.string.candy_lyrics').id),
+              ToolsUtil.getStringResource($r('app.string.chat_lyrics').id),
+              ToolsUtil.getStringResource($r('app.string.starry_lyrics').id),
+              ToolsUtil.getStringResource($r('app.string.ink_lyrics').id),
+              ToolsUtil.getStringResource($r('app.string.glow_lyrics').id)
+            ],
+            selected: Setting.lyricTheme,
+            onChange: (index: number) => {
+              Setting.lyricTheme = index
+              Preferences.saveLyricTheme(PathUtils.appContext!, index)
+            }
+          })
+        }
+
+        if (Setting.lyricTheme > 0) {
+          ListItem() {
+            SettingsToggleItemBuilder({
+              symbol: $r('sys.symbol.headphones'),
+              message: ToolsUtil.getStringResource($r('app.string.estimate_lrc_words').id),
+              enable: Setting.estimateLrcWords,
+              onChange: (checked: boolean) => {
+                Setting.estimateLrcWords = checked
+                Preferences.saveEstimateLrcWords(PathUtils.appContext!, checked)
+              }
+            })
+          }
+        }
+
+        ListItem() {
           SettingsToggleItemBuilder({
             symbol: $r('sys.symbol.headphones'),
             message: ToolsUtil.getStringResource($r('app.string.auto_listen_video').id),

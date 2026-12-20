@@ -849,6 +849,34 @@
       "value": "%ds"
     },
     {
+      "name": "candy_lyrics",
+      "value": "Candy"
+    },
+    {
+      "name": "lyric_theme",
+      "value": "Audio visuals"
+    },
+    {
+      "name": "estimate_lrc_words",
+      "value": "Estimate word timing for line-synced LRC"
+    },
+    {
+      "name": "starry_lyrics",
+      "value": "Starry Dream"
+    },
+    {
+      "name": "ink_lyrics",
+      "value": "Ink Landscape"
+    },
+    {
+      "name": "glow_lyrics",
+      "value": "Flowing Light"
+    },
+    {
+      "name": "chat_lyrics",
+      "value": "Lyric chat"
+    },
+    {
       "name": "background_playback",
       "value": "Play in background"
     },

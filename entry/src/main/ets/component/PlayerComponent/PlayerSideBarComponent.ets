@@ -116,7 +116,7 @@ export struct PlayerSideBarComponent {
       .layoutWeight(1)
       .width('100%')
       .height('100%')
-      .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }) // 滚动边缘效果
+      .edgeEffect(EdgeEffect.Spring) // 滚动边缘效果
       .chainAnimation(true)
       .scrollBar(BarState.Off)
       .onAppear(() => {

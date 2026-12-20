@@ -177,7 +177,7 @@ export struct FtpPage {
           .width('100%')
           .height('100%')
           .layoutWeight(1)
-          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .edgeEffect(EdgeEffect.Spring)
           .scrollBar(BarState.Off)
         } else {
           List({ scroller: this.scroller, space: LIBRARY_LIST_GAP }) {
@@ -222,7 +222,7 @@ export struct FtpPage {
           .width('100%')
           .padding({ left: LIBRARY_PAGE_GUTTER, right: LIBRARY_PAGE_GUTTER })
           .contentEndOffset(SafeHeight.bottomSafeHeight)
-          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+          .edgeEffect(EdgeEffect.Spring)
           .chainAnimation(true)
           .scrollBar(BarState.Off)
         }

@@ -233,7 +233,7 @@ export struct IPTVChannelPage {
     })
     .fadingEdge(true)
     .scrollBar(BarState.Off)
-    .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: false })
+    .edgeEffect(EdgeEffect.Spring)
     .backgroundColor(
       Setting.backgroundImageSrc.length > 0 ? Color.Transparent : $r('app.color.start_window_background'))
     .borderRadius(16)

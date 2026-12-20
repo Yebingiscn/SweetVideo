@@ -11,6 +11,8 @@ class SettingUtil {
   public backgroundDropBlur: number = 0
   public backgroundColorMode: BackgroundColorMode = BackgroundColorMode.AUTO
   public enableBackgroundDarkImage: boolean = false
+  public lyricTheme: number = 0
+  public estimateLrcWords: boolean = false
   public allowBackgroundPlay: boolean = true
   public autoListenVideo: boolean = true
   public allowConcurrentPlay: boolean = false

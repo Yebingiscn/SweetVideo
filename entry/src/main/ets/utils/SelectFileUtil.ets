@@ -45,6 +45,7 @@ interface DirectoryScanTarget {
 }
 
 export default class SelectFileUtil {
+  private static readonly MEDIA_SELECTION_LIMIT: number = 114514
   public static fileFolderUri = ''
   private static downloadUriPromise: Promise<string> | undefined = undefined
 
@@ -54,6 +55,7 @@ export default class SelectFileUtil {
       return SelectFileUtil.selectVideosFromAlbum()
     }
     const documentSelectOptions = new picker.DocumentSelectOptions()
+    documentSelectOptions.maxSelectNumber = SelectFileUtil.MEDIA_SELECTION_LIMIT
     if (mode === 'audio') {
       documentSelectOptions.fileSuffixFilters =
         ToolsUtil.localizeSuffixFilter(SUPPORT_AUDIO_FORMAT, $r('app.string.filter_audio'))
@@ -125,7 +127,8 @@ export default class SelectFileUtil {
   }
 
   static async selectVideosFromAlbum(): Promise<string[]> {
-    return SelectFileUtil.selectFromAlbum(photoAccessHelper.PhotoViewMIMETypes.VIDEO_TYPE)
+    return SelectFileUtil.selectFromAlbum(photoAccessHelper.PhotoViewMIMETypes.VIDEO_TYPE,
+      SelectFileUtil.MEDIA_SELECTION_LIMIT)
   }
 
   static async selectPhoto(): Promise<string[]> {
@@ -702,7 +705,7 @@ export default class SelectFileUtil {
   }
 
   private static async selectFromAlbum(mimeType: photoAccessHelper.PhotoViewMIMETypes,
-    maxSelect: number = Number.MAX_SAFE_INTEGER): Promise<string[]> {
+    maxSelect: number): Promise<string[]> {
     const options = new photoAccessHelper.PhotoSelectOptions()
     options.MIMEType = mimeType
     options.maxSelectNumber = maxSelect

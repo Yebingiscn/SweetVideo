@@ -9,6 +9,13 @@ import {
   DanmakuTextMetrics
 } from '../../utils/DanmakuCore'
 import { DanmakuSession } from '../../utils/DanmakuSession'
+import { loadLyricCover, LyricCover } from '../../utils/CandyCover'
+import { loadCandyLyrics } from '../../utils/CandySource'
+import { ChatScene } from '../../utils/ChatScene'
+import { Scenery } from '../../utils/LyricScenery'
+import { DEFAULT_CANDY } from '../../utils/CandyPalette'
+import { ScenicScene } from '../../utils/ScenicScene'
+import { CandyScene } from '../../utils/CandyScene'
 import { DanmakuGL } from '../../utils/DanmakuGL'
 import { salmonLogger } from 'salmonlogger'
 import ToolsUtil from '../../utils/ToolsUtil'
@@ -16,6 +23,12 @@ import ToolsUtil from '../../utils/ToolsUtil'
 /** Shared timeline with a dedicated transparent GL surface. */
 @ComponentV2
 export struct DanmakuOverlay {
+  @Param songTitle: string = ''
+  @Param lyricUri: string = ''
+  @Param lyricTheme: number = 0
+  @Param estimateLrcWords: boolean = false
+  @Local lyricScene: CandyScene | ChatScene | ScenicScene | undefined = undefined
+  private lyricGeneration: number = 0
   @Param session: DanmakuSession = new DanmakuSession()
   @Param mediaKey: string = ''
   @Param playbackTime: number = 0
@@ -47,6 +60,7 @@ export struct DanmakuOverlay {
 
   aboutToAppear(): void {
     this.mounted = true
+    this.loadLyrics()
     this.scheduler.load(this.session.items)
     this.clock.sample(this.playbackTime, this.now(), true)
     this.sync = displaySync.create()
@@ -61,6 +75,7 @@ export struct DanmakuOverlay {
 
   aboutToDisappear(): void {
     this.mounted = false
+    this.lyricGeneration++
     this.releaseGL()
     this.ready = false
     this.sync?.stop()
@@ -68,6 +83,39 @@ export struct DanmakuOverlay {
     this.sync = undefined
     this.started = false
     this.measurements.clear()
+  }
+
+  @Monitor('songTitle', 'lyricUri', 'lyricTheme', 'estimateLrcWords')
+  async loadLyrics(): Promise<void> {
+    const generation = ++this.lyricGeneration
+    if (this.lyricScene) {
+      this.lyricScene = undefined
+      try {
+        this.gl.releaseScene()
+      } catch (_) {
+        this.failGL('释放歌词纹理失败')
+        return
+      }
+      this.refresh()
+    }
+    if (!this.lyricUri) return
+    salmonLogger.addLog('CandyLyrics', '纯音频歌词开关已启用，开始匹配', false)
+    const source = await loadCandyLyrics(this.lyricUri,
+      (): boolean => !this.mounted || generation !== this.lyricGeneration, this.lyricTheme === 2, this.estimateLrcWords)
+    if (!this.mounted || generation !== this.lyricGeneration || !source || !source.lines.length) return
+    const lines = source.lines
+    const cover: LyricCover = this.lyricTheme === Scenery.Stars || this.lyricTheme === Scenery.Ink ?
+      { palette: DEFAULT_CANDY } : await loadLyricCover(this.mediaKey)
+    if (!this.mounted || generation !== this.lyricGeneration) return
+    if (this.lyricTheme >= Scenery.Stars) {
+      this.lyricScene = new ScenicScene(lines, this.lyricTheme, cover.palette, this.songTitle)
+    } else if (this.lyricTheme === 2) {
+      this.lyricScene = new ChatScene(lines, cover, source.artist)
+    } else {
+      this.lyricScene = new CandyScene(lines, cover.palette)
+    }
+    salmonLogger.addLog('CandyLyrics', `歌词就绪，GL已初始化=${this.ready}，页面可见=${this.visible}`, false)
+    this.refresh()
   }
 
   @Monitor('mediaKey')
@@ -108,7 +156,7 @@ export struct DanmakuOverlay {
 
   build() {
     Stack() {
-      if (!this.renderFailed) {
+      if (!this.renderFailed && (this.lyricScene || (this.session.enabled && this.session.items.length > 0))) {
         XComponent({ type: XComponentType.SURFACE, controller: this.surface })
           .width('100%')
           .height('100%')
@@ -162,7 +210,8 @@ export struct DanmakuOverlay {
       this.scheduler.reset()
       this.gl.cancelPreparation()
     }
-    const running = this.visible && this.session.enabled && this.session.items.length > 0 &&
+    const running = this.visible && (this.lyricScene !== undefined ||
+      (this.session.enabled && this.session.items.length > 0)) &&
       this.playing && !this.buffering && !this.seeking
     this.clock.setState(running, this.speed, this.now())
     // Re-anchor on lifecycle/state changes, not the seek preview position.
@@ -186,8 +235,30 @@ export struct DanmakuOverlay {
     if (width <= 0 || height <= 0) {
       return
     }
-    if (!this.visible || !this.session.enabled || this.seeking || this.session.items.length === 0) {
-      this.drawGL([], width, height)
+    if (!this.visible || this.seeking) {
+      if (!this.lyricScene) this.drawGL([], width, height)
+      return
+    }
+    const now = this.clock.at(stamp)
+    let scene: Float32Array | undefined = undefined
+    if (this.lyricScene) {
+      try {
+        scene = this.lyricScene.frame(this.gl, width, height, now)
+      } catch (_) {
+        salmonLogger.addLog('CandyScene', '歌词绘制失败，保留弹幕', true)
+        this.lyricScene = undefined
+        try {
+          this.gl.releaseScene()
+        } catch (_) {
+          this.failGL('释放歌词纹理失败')
+          return
+        }
+        this.refresh()
+        return
+      }
+    }
+    if (!this.session.enabled || !this.session.items.length) {
+      this.drawGL([], width, height, scene)
       return
     }
     if (this.preparationFont !== this.session.fontSize || this.preparationOffset !== this.session.offsetMs) {
@@ -196,10 +267,10 @@ export struct DanmakuOverlay {
       this.scheduler.reset()
       this.gl.cancelPreparation()
     }
-    this.preparationTime = this.clock.at(stamp) - this.session.offsetMs
+    this.preparationTime = now - this.session.offsetMs
     const sprites = this.scheduler.frame(this.preparationTime,
       width, height, this.session.fontSize, this.session.area, this.cachedMeasure)
-    this.drawGL(sprites, width, height)
+    this.drawGL(sprites, width, height, scene)
   }
 
   private measureText(text: string, font: number): DanmakuTextMetrics {
@@ -223,9 +294,9 @@ export struct DanmakuOverlay {
     return measured
   }
 
-  private drawGL(sprites: DanmakuSprite[], width: number, height: number): void {
+  private drawGL(sprites: DanmakuSprite[], width: number, height: number, scene?: Float32Array): void {
     try {
-      if (!this.gl.draw(sprites, width, height, this.session.opacity, this.preparationTime)) {
+      if (!this.gl.draw(sprites, width, height, this.session.opacity, this.preparationTime, scene)) {
         this.failGL(`提交弹幕帧失败，状态：${this.gl.status()}`)
       } else {
         this.schedulePreparation()
@@ -279,6 +350,7 @@ export struct DanmakuOverlay {
       this.startupTimer = -1
     }
     try {
+      this.lyricScene?.reset()
       this.gl.close()
     } catch (_) {
       salmonLogger.addLog('Danmaku', '释放弹幕渲染器失败', true)
@@ -295,6 +367,7 @@ export struct DanmakuOverlay {
     this.started = false
     this.releaseGL()
     salmonLogger.addLog('Danmaku', `弹幕渲染已停止：${reason}`, true)
+    if (!this.session.enabled || !this.session.items.length) return
     ToolsUtil.showToast(ToolsUtil.getStringResource($r('app.string.danmaku_render_failed').id))
   }
 
@@ -313,6 +386,7 @@ export struct DanmakuOverlay {
             this.failGL('弹幕渲染器异常')
           } else if (status === 1 && !this.ready) {
             this.ready = true
+            if (this.lyricScene) salmonLogger.addLog('CandyLyrics', '歌词 GL 初始化完成', false)
             clearTimeout(this.startupTimer)
             this.startupTimer = -1
             this.refresh()

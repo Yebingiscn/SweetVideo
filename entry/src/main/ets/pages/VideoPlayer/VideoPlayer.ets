@@ -646,10 +646,16 @@ export struct VideoPlayer {
               })
             }
 
-            if (this.isPlayerConfigured && this.danmaku.enabled && this.danmaku.items.length > 0) {
+            if (this.isPlayerConfigured && ((this.danmaku.enabled && this.danmaku.items.length > 0) ||
+              (Setting.lyricTheme > 0 && this.player.nowPlaying && !VideoInfoUtil.hasVideoTrack(this.player.nowPlaying)))) {
               DanmakuOverlay({
                 session: this.danmaku,
                 mediaKey: this.danmakuMediaKey(),
+                lyricTheme: Setting.lyricTheme,
+                songTitle: VideoInfoUtil.getVideoTitle(this.player.nowPlaying?.title, this.player.nowPlaying?.format ?? ''),
+                estimateLrcWords: Setting.estimateLrcWords,
+                lyricUri: Setting.lyricTheme > 0 && this.player.nowPlaying &&
+                  !VideoInfoUtil.hasVideoTrack(this.player.nowPlaying) ? this.player.nowPlaying.uri : '',
                 playbackTime: this.player.playbackPositionMs,
                 playing: this.player.playing,
                 buffering: this.player.networkBuffering,

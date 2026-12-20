@@ -84,7 +84,7 @@ import {
 const TAG = 'PrivacySpace'
 const SEARCH_ROW_HEIGHT = 56
 const DIRECTORY_TOOLBAR_GAP = 4
-const ALL_VIDEOS_TOP_OFFSET = 12
+const ALL_VIDEOS_TOP_MARGIN = 12
 
 interface PrivacyAuthOption {
   mode: PrivacyAuthMode
@@ -673,7 +673,6 @@ export struct PrivacySpace { // 隐私空间页
                 .columnsTemplate('1fr '.repeat(this.list_line).trim())
                 .columnsGap(LIBRARY_PAGE_GUTTER)
                 .rowsGap(LIBRARY_PAGE_GUTTER)
-                .contentStartOffset(this.directoryMode ? 0 : ALL_VIDEOS_TOP_OFFSET)
                 .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
                 .scrollBar(BarState.Off)
@@ -696,7 +695,6 @@ export struct PrivacySpace { // 隐私空间页
                 .width('100%')
                 .height('100%')
                 .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
-                .contentStartOffset(this.directoryMode ? 0 : ALL_VIDEOS_TOP_OFFSET)
                 .contentEndOffset(SafeHeight.bottomSafeHeight)
                 .scrollBar(BarState.Off)
                 .edgeEffect(EdgeEffect.Spring)
@@ -1034,6 +1032,7 @@ export struct PrivacySpace { // 隐私空间页
     .width('100%')
     .height('auto')
     .borderRadius(LIBRARY_CARD_RADIUS)
+    .margin({ top: this.firstRowMargin(entry.index) })
     .backgroundColor(this.directoryItemBackground())
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
     .onClick(() => this.activateDirectoryEntry(entry.item))
@@ -1049,12 +1048,17 @@ export struct PrivacySpace { // 隐私空间页
     }
     .width('100%')
     .borderRadius(LIBRARY_CARD_RADIUS)
+    .margin({ top: this.firstRowMargin(entry.index) })
     .backgroundColor(this.directoryItemBackground())
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.9 })
     .onClick(() => this.activateDirectoryEntry(entry.item))
     .bindContextMenu(this.DirectoryEntryMenu(entry.item), ResponseType.LongPress, this.directoryMenuOptions(entry.item))
     .bindContextMenu(this.DirectoryEntryMenu(entry.item), ResponseType.RightClick,
       this.directoryMenuOptions(entry.item))
+  }
+
+  private firstRowMargin(index: number): number {
+    return !this.directoryMode && index < this.list_line ? ALL_VIDEOS_TOP_MARGIN : 0
   }
 
   private directoryItemBackground(): ResourceColor | undefined {

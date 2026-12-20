@@ -10,6 +10,10 @@ import { DANMAKU_MAX_ACTIVE, DanmakuSprite } from './DanmakuCore'
 import { LengthMetricsUnit } from '@kit.ArkUI'
 import ToolsUtil from './ToolsUtil.ets'
 
+// Keep in sync with danmaku_batch.h. Scene textures use the top 100 exact float IDs.
+export const SCENE_BASE: number = 15999900
+const SCENE_BUDGET = 8 * 1024 * 1024
+
 interface TextTexture {
   id: number
   width: number
@@ -28,8 +32,9 @@ export class DanmakuGL {
   private scale: number = 1
   private readonly padding: number = 3
   private readonly maxTextureBytes: number = 4 * 1024 * 1024
-  private readonly cacheBytes: number = danmakuCacheLimit
-  private positions: Float32Array = new Float32Array(DANMAKU_MAX_ACTIVE * 5)
+  private cacheBytes: number = danmakuCacheLimit
+  private sceneIds: Set<number> = new Set()
+  private positions: Float32Array = new Float32Array((DANMAKU_MAX_ACTIVE + 72) * 5)
   private positionViews: Map<number, Float32Array> = new Map()
   private keep: Set<string> = new Set()
   private nextKeep: Set<string> = new Set()
@@ -61,6 +66,30 @@ export class DanmakuGL {
     return this.handle > 0
   }
 
+  reserveScene(): void {
+    this.cacheBytes = danmakuCacheLimit - SCENE_BUDGET
+    if (this.bytes > this.cacheBytes) this.clear()
+  }
+
+  uploadSprite(id: number, width: number, height: number, pixels: ArrayBuffer): boolean {
+    if (!danmakuTexture(this.handle, SCENE_BASE + id, width, height, pixels)) return false
+    this.sceneIds.add(id)
+    this.uploadsPending = true
+    return true
+  }
+
+  releaseScene(): void {
+    for (const id of this.sceneIds) {
+      if (!danmakuTexture(this.handle, SCENE_BASE + id, 0, 0, this.emptyPixels)) {
+        throw new Error('Cannot release lyric sprite')
+      }
+      this.uploadsPending = true
+    }
+    this.sceneIds.clear()
+    this.cacheBytes = danmakuCacheLimit
+    this.budgetBlocked.clear()
+  }
+
   status(): number {
     return this.handle > 0 ? danmakuStatus(this.handle) : -1
   }
@@ -69,6 +98,8 @@ export class DanmakuGL {
     this.generation++
     const handle = this.handle
     this.handle = 0
+    this.sceneIds.clear()
+    this.cacheBytes = danmakuCacheLimit
     this.textures.clear()
     this.rejected.clear()
     this.keep.clear()
@@ -145,7 +176,8 @@ export class DanmakuGL {
     return this.uploadsPending
   }
 
-  draw(sprites: DanmakuSprite[], width: number, height: number, opacity: number, time: number = 0): boolean {
+  draw(sprites: DanmakuSprite[], width: number, height: number, opacity: number, time: number = 0,
+    scene?: Float32Array): boolean {
     this.cacheTick++
     let upcoming = 0
     this.upcomingKeys.clear()
@@ -176,6 +208,10 @@ export class DanmakuGL {
     this.keep = this.nextKeep
     this.nextKeep = previousKeep
     let count = 0
+    if (scene) {
+      this.positions.set(scene)
+      count = scene.length / 5
+    }
     for (let i = 0; i < limit; i++) {
       const sprite = sprites[i]
       const key = this.key(sprite)
@@ -249,7 +285,7 @@ export class DanmakuGL {
     const bytes = width * height * 4
     // Bound individual raster work. A malformed/oversized comment cannot stop the renderer.
     if (!Number.isFinite(bytes) || width <= 0 || height <= 0 || width > 2048 || height > 512 ||
-      bytes > this.maxTextureBytes || this.nextId >= 16000000) {
+      bytes > this.maxTextureBytes || this.nextId >= SCENE_BASE) {
       this.reject(key)
       return undefined
     }

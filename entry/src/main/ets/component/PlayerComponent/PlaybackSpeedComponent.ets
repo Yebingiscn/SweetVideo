@@ -1,16 +1,23 @@
 import { Binding } from '@kit.ArkUI'
 import VideoInfoUtil from '../../utils/VideoInfoUtil'
 
+const SPEED_TEXT_HEIGHT = 36
+const SPEED_VERTICAL_PADDING = 4
+const SPEED_ITEM_GAP = 2
+
 @Builder
 export function PlaybackSpeedListBuilder(selectedSpeed: Binding<number>, onSpeedChange: (speed: number) => void) {
-  List({ space: 2, initialIndex: Math.max(0, VideoInfoUtil.videoSpeedListAll.indexOf(selectedSpeed.value)) }) {
+  List({
+    space: SPEED_ITEM_GAP,
+    initialIndex: Math.max(0, VideoInfoUtil.videoSpeedListAll.indexOf(selectedSpeed.value))
+  }) {
     Repeat<number>(VideoInfoUtil.videoSpeedListAll)
       .each((repeatItem: RepeatItem<number>) => {
         ListItem() {
           Row() {
             Text(`${repeatItem.item}x`)
               .fontSize(16)
-              .height(36)
+              .height(SPEED_TEXT_HEIGHT)
               .layoutWeight(1)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.MARQUEE })
@@ -22,8 +29,8 @@ export function PlaybackSpeedListBuilder(selectedSpeed: Binding<number>, onSpeed
           .padding({
             left: 8,
             right: 8,
-            top: 4,
-            bottom: 4
+            top: SPEED_VERTICAL_PADDING,
+            bottom: SPEED_VERTICAL_PADDING
           })
           .backgroundColor(repeatItem.item === selectedSpeed.value ? $r('app.color.main_color') : Color.Transparent)
           .borderRadius(16)
@@ -35,7 +42,9 @@ export function PlaybackSpeedListBuilder(selectedSpeed: Binding<number>, onSpeed
       })
       .key((item: number, _index: number) => item.toString()).virtualScroll()
   }
-  .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+  // 留出底部滚动空间，让最高倍速在回弹后仍能停在菜单底边上方。
+  .contentEndOffset(35)
+  .edgeEffect(EdgeEffect.Spring)
   .chainAnimation(true)
   .scrollBar(BarState.Off)
   .width(100)

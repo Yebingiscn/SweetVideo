@@ -286,7 +286,7 @@ export struct PrivacySpaceErrorList {
           .padding({ left: 16, right: 16 })
           .width('100%')
           .height('auto')
-          .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }) // 滚动边缘效果
+          .edgeEffect(EdgeEffect.Spring) // 滚动边缘效果
           .chainAnimation(true)
           .scrollBar(BarState.Off)
         }

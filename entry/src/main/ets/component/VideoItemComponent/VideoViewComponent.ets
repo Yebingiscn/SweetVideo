@@ -725,7 +725,7 @@ export struct VideoView {
   }
 
   private get recentPlayButtonPosition(): Edges {
-    const edge = 42
+    const edge = 38 // 与字母索引一侧的封面边缘对齐（6 + 28 + 4 vp）
     const bottom = HiCar.enabled ? 20 : (SafeHeight.bottomSafeHeight + 16) * 2
     const buttonOnLeft = HiCar.enabled || IntellectualGripPostureUtil.isLeftHoldHand(this.holdingHand)
     return buttonOnLeft ? { left: edge, bottom } : { right: edge, bottom }

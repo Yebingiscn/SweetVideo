@@ -864,6 +864,34 @@
       "value": "%d秒"
     },
     {
+      "name": "candy_lyrics",
+      "value": "糖果甜心"
+    },
+    {
+      "name": "lyric_theme",
+      "value": "纯音频歌词视频"
+    },
+    {
+      "name": "estimate_lrc_words",
+      "value": "普通 LRC 估算逐字显示"
+    },
+    {
+      "name": "starry_lyrics",
+      "value": "星空梦境"
+    },
+    {
+      "name": "ink_lyrics",
+      "value": "水墨国风"
+    },
+    {
+      "name": "glow_lyrics",
+      "value": "流光渐变"
+    },
+    {
+      "name": "chat_lyrics",
+      "value": "旋律私信"
+    },
+    {
       "name": "background_playback",
       "value": "后台播放"
     },

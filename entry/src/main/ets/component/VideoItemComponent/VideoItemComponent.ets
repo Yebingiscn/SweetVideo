@@ -337,7 +337,7 @@ export struct VideoList {
                     KnockShareUtil.setVideoRegionVisible(repeatItem.item.date, visible)
                   })
 
-                  .margin({ bottom: 20 })
+                  .margin({ top: this.firstRowMargin(repeatItem.index), bottom: 20 })
                   .clickEffect(this.videoClickEffect(repeatItem.item))
                   .attributeModifier(new LibraryItemFocus(this.libraryKeyboard, 'video', repeatItem.item.date, () => {
                     this.handleVideoItemTap(repeatItem.item).catch(() => {
@@ -364,13 +364,11 @@ export struct VideoList {
             }
             .clip(false)
             .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
-            .contentStartOffset(
-              (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100))
             .contentEndOffset(SafeHeight.bottomSafeHeight)
             .lanes(this.videoListController.listLine)
             .animation({ duration: 300, curve: Curve.Smooth })
             .scrollBar(BarState.Off)
-            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true }) // 滚动边缘效果
+            .edgeEffect(EdgeEffect.Spring) // 滚动边缘效果
             .chainAnimation(true)
             .width('100%')
             .height('100%')
@@ -386,8 +384,7 @@ export struct VideoList {
             })
             .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
               this.syncSearchBarVisible(scrollOffset, scrollState,
-                this.videoListController.listScroller.currentOffset()?.yOffset,
-                (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100))
+                this.videoListController.listScroller.currentOffset()?.yOffset)
             })
             .onReachStart(() => {
               this.onScrollDirectionChange(false)
@@ -414,6 +411,7 @@ export struct VideoList {
                         $r('app.color.start_window_background')))
 
                   .borderRadius(12)
+                  .margin({ top: this.firstRowMargin(repeatItem.index) })
                   .width('100%')
                   .onAreaChange((_oldValue: Area, newValue: Area) => {
                     KnockShareUtil.updateVideoRegion(repeatItem.item, newValue)
@@ -446,8 +444,6 @@ export struct VideoList {
             .columnsGap(16)
             .rowsGap(16)
             .padding(getVideoListPaddingForIndexer(this.showAlphabetIndexer, this.indexerOnLeft))
-            // 原生 WaterFlow 自带顶部留白（API 22+），不再嵌套第二层滚动容器。
-            .contentStartOffset(HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100)
             .contentEndOffset(SafeHeight.bottomSafeHeight)
             .onScrollIndex((first: number) => {
               if (this.currentSortField === SortField.NAME && this.pinyinSort) {
@@ -456,7 +452,7 @@ export struct VideoList {
             })
             .clip(false)
             .fadingEdge(true)
-            .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
+            .edgeEffect(EdgeEffect.Spring)
             .scrollBar(BarState.Off)
             .layoutWeight(1)
             .height('100%')
@@ -465,8 +461,7 @@ export struct VideoList {
             })
             .onDidScroll((scrollOffset: number, scrollState: ScrollState) => {
               this.syncSearchBarVisible(scrollOffset, scrollState,
-                this.videoListController.waterFlowScroller.currentOffset()?.yOffset,
-                HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100)
+                this.videoListController.waterFlowScroller.currentOffset()?.yOffset)
             })
             .onReachStart(() => {
               this.onScrollDirectionChange(false)
@@ -826,12 +821,16 @@ export struct VideoList {
     }
   }
 
+  // 留白随首行滚出，保持工具栏下方的全屏滚动区域。
+  private firstRowMargin(index: number): number {
+    return index < this.videoListController.listLine ? (HiCar.enabled ? 80 : SafeHeight.topSafeHeight + 100) : 0
+  }
+
   /**
    * 空列表始终显示顶部栏；布局调整和非动画的程序滚动不改变显隐。
-   * List 和 WaterFlow 都按 contentStartOffset 归一化顶部偏移。
    */
   private syncSearchBarVisible(scrollOffset: number, scrollState: ScrollState,
-    yOffset: number | undefined, contentStartOffset: number = 0): void {
+    yOffset: number | undefined): void {
     if (this.videoListController.videoDataSource.totalCount() === 0) {
       this.onScrollDirectionChange(false)
       return
@@ -839,8 +838,8 @@ export struct VideoList {
     if (scrollState === ScrollState.Idle) {
       return
     }
-    // 归一化后小于零的是顶部越界区；回弹量为正也必须保持显示。
-    if (yOffset === undefined || yOffset + contentStartOffset <= 5) {
+    // 小于零的是顶部越界区；回弹量为正也必须保持显示。
+    if (yOffset === undefined || yOffset <= 5) {
       this.onScrollDirectionChange(false)
       return
     }

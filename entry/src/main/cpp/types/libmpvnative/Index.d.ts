@@ -376,6 +376,8 @@ declare module 'libmpvnative.so' {
     /** FFmpeg 标签原始字节，由 ArkTS 的 UniversalDetector 识别编码。 */
     titleData: ArrayBuffer;
     artistData: ArrayBuffer;
+    lyricsData?: ArrayBuffer;
+    additionalLyricsData?: ArrayBuffer[];
     albumData: ArrayBuffer;
     commentData: ArrayBuffer;
     creationTimeData: ArrayBuffer;
@@ -432,7 +434,7 @@ declare module 'libmpvnative.so' {
     httpHeaders?: string) => number;
 
   /** 只解析容器和轨道信息，不打开解码器或解码视频帧。 */
-  export const getMediaInfo: (extractorId: number) => Promise<FFmpegMediaInfo>;
+  export const getMediaInfo: (extractorId: number, includeLyrics?: boolean) => Promise<FFmpegMediaInfo>;
 
   export const extractThumbnailFrame: (extractorId: number, timeUs: number,
     maxWidth: number, maxHeight: number, preferEmbeddedCover?: boolean,

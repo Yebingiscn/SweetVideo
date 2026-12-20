@@ -156,6 +156,9 @@ export default class VideoOperateUtil {
     const settingDefaults: Record<string, preferences.ValueType> = {
       'backgroundDropBlur': 0,
       'backgroundColorMode': BackgroundColorMode.AUTO,
+      'candyLyrics': false,
+      'lyricTheme': -1,
+      'estimateLrcWords': false,
       'allowBackgroundPlay': true,
       'autoListenVideo': true,
       'allowConcurrentPlay': false,
@@ -230,6 +233,10 @@ export default class VideoOperateUtil {
     })
     Setting.backgroundDropBlur = valueMap['backgroundDropBlur'] as number
     Setting.backgroundColorMode = valueMap['backgroundColorMode'] as BackgroundColorMode
+    Setting.estimateLrcWords = valueMap['estimateLrcWords'] === true
+    const theme = valueMap['lyricTheme'] as number
+    Setting.lyricTheme = Number.isInteger(theme) && theme >= 0 && theme <= 5 ? theme :
+      (theme === -1 && valueMap['candyLyrics'] === true ? 1 : 0)
     Setting.allowBackgroundPlay = valueMap['allowBackgroundPlay'] as boolean
     Setting.autoListenVideo = valueMap['autoListenVideo'] as boolean
     Setting.allowConcurrentPlay = valueMap['allowConcurrentPlay'] as boolean
